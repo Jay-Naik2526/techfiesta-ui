@@ -16,7 +16,7 @@ const evOf = (s) => EVENTS.find((e) => e.slug === s);
 export default function Profile() {
   const user = useAuth();
   const loc = useLocation();
-  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname)}`} replace />;
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`} replace />;
   return <ProfileBody user={user} />;
 }
 

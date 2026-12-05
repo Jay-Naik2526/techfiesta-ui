@@ -9,14 +9,16 @@ export default function Ask() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [thread, setThread] = useState([{ who: "tf", text: "Ask me anything about Techfiesta — dates, teams, venue, events." }]);
+  const trigger = useRef(null);
   const panel = useRef(null), input = useRef(null), list = useRef(null);
 
   useEffect(() => {
     const el = panel.current;
-    if (open) { el.style.visibility = "visible"; setTimeout(() => input.current?.focus(), 200); }
+    let focusTimer;
+    if (open) { el.style.visibility = "visible"; focusTimer = setTimeout(() => input.current?.focus(), 200); }
     gsap.to(el, { opacity: open ? 1 : 0, y: open ? 0 : 20, scale: open ? 1 : 0.96, duration: reduceMotion ? 0 : 0.35, ease: "expo.out", onComplete: () => !open && (el.style.visibility = "hidden") });
     const esc = (e) => e.key === "Escape" && setOpen(false);
-    addEventListener("keydown", esc); return () => removeEventListener("keydown", esc);
+    addEventListener("keydown", esc); return () => { clearTimeout(focusTimer); removeEventListener("keydown", esc); };
   }, [open]);
   useEffect(() => { list.current && (list.current.scrollTop = list.current.scrollHeight); }, [thread]);
 
@@ -31,7 +33,7 @@ export default function Ask() {
 
   return (
     <>
-      <button className={`ask-btn ${open ? "is-open" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ask" data-cursor={open ? "Close" : "Ask"}>
+      <button ref={trigger} aria-label={open ? "Close help" : "Have a question?"} className={`ask-btn ${open ? "is-open" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ask" data-cursor={open ? "Close" : "Ask"}>
         <span className="mono hide-sm">Have a question?</span><b aria-hidden="true">{open ? "✕" : "?"}</b>
       </button>
       <section className="ask" id="ask" ref={panel} aria-label="Ask a question" data-ui role="dialog">

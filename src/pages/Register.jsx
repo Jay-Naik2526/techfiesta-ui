@@ -14,15 +14,22 @@ const STEPS = ["Events", "You", "Team", "Review"];
 const blank = { events: [], games: [], name: "", email: "", phone: "", campus: "", program: "", year: "", team: "", members: [] };
 const YEARS = ["1st year", "2nd year", "3rd year", "4th year", "5th year", "Postgraduate"];
 
-function load() { try { return { ...blank, ...JSON.parse(localStorage.getItem(DRAFT) || "{}") }; } catch { return blank; } }
-function save(v) { try { localStorage.setItem(DRAFT, JSON.stringify(v)); } catch { /* storage unavailable: drafts just aren't kept */ } }
+const draftKey = (user) => DRAFT + ":" + user.id;
+function load(user) {
+  try {
+    const current = localStorage.getItem(draftKey(user));
+    const stored = JSON.parse(current ?? localStorage.getItem(DRAFT) ?? "null");
+    if (!stored || (!current && stored.sap !== user.sap)) return blank;
+    return { ...blank, ...stored };
+  } catch { return blank; }
+}
 
 /* Registering needs an account: anyone signed out is sent to sign in first and brought back here afterwards. */
 export default function Register() {
   const user = useAuth();
   const loc = useLocation();
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
-  return <RegisterForm user={user} />;
+  return <RegisterForm key={user.id} user={user} />;
 }
 
 const mine = (u) => ({ name: u.name, email: u.email, phone: u.phone, campus: campusOf(u), program: u.program || "", year: u.year, sap: u.sap });
@@ -31,7 +38,7 @@ function RegisterForm({ user }) {
   useWorldMode({ type: "ambient", place: "top", label: "The top" });
   const [params] = useSearchParams();
   const [f, setF] = useState(() => {
-    const d = { ...load(), ...mine(user) }; const pre = (params.get("event") || "").split(",");       // one slug, or several from "My schedule"
+    const d = { ...load(user), ...mine(user) }; const pre = (params.get("event") || "").split(",");       // one slug, or several from "My schedule"
     pre.forEach((slug) => { if (EVENTS.some((e) => e.slug === slug) && !d.events.includes(slug)) d.events = [...d.events, slug]; });
     return d;
   });
@@ -40,7 +47,13 @@ function RegisterForm({ user }) {
   const [done, setDone] = useState(null);
   const panel = useRef(null);
 
-  useEffect(() => { save(f); }, [f]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(draftKey(user), JSON.stringify(f));
+      const legacy = JSON.parse(localStorage.getItem(DRAFT) || "null");
+      if (legacy?.sap === user.sap) localStorage.removeItem(DRAFT);
+    } catch { /* storage unavailable */ }
+  }, [f, user]);
   useEffect(() => {
     if (reduceMotion || !panel.current) return;
     gsap.fromTo(panel.current.querySelectorAll(".step-in"), { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: "expo.out", stagger: 0.04 });
@@ -80,7 +93,7 @@ function RegisterForm({ user }) {
     const id = "TF26-" + Math.random().toString(36).slice(2, 6).toUpperCase();
     setDone({ id, ...f });
     addPass(user.id, { id, events: f.events, team: f.team.trim(), at: Date.now() });
-    try { localStorage.removeItem(DRAFT); } catch { /* ignore */ }
+    try { localStorage.removeItem(draftKey(user)); } catch { /* ignore */ }
   };
 
   if (done) return (
