@@ -1,9 +1,8 @@
-import { THEME } from "../lib/theme.js";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { TLink, world, reduceMotion, lenis } from "../lib/app.jsx";
-import { STOP } from "../world/World.js";
+import { STOP } from "../world/stops.js";
 import { EVENTS, fmtSlot } from "../data/events.js";
 import { FEST, dayLabel } from "../data/fest.js";
 import Countdown from "../components/Countdown.jsx";
@@ -15,7 +14,6 @@ const clamp = (v) => Math.min(1, Math.max(0, v));
 
 export default function Home({ ready }) {
   const root = useRef(null);
-  const [hint, setHint] = useState("Watch them climb forever · Hold to take it apart");
 
   /* scroll position → camera stop */
   useEffect(() => {
@@ -53,13 +51,19 @@ export default function Home({ ready }) {
     return () => { off(); removeEventListener("wheel", skip); removeEventListener("pointerdown", skip); removeEventListener("keydown", skip); removeEventListener("touchstart", skip); };
   }, []);
 
+  /* clicking a painting opens that event's own page in a new tab */
+  useEffect(() => {
+    if (!world) return;
+    return world.on("click", (i) => window.open(`/events/${EVENTS[i].slug}`, "_blank", "noopener"));
+  }, []);
+
   /* hold to take the triangle apart */
   useEffect(() => {
     const down = (e) => {
       if (!world || world.sCur > 0.6 || e.target.closest?.("a,button,[data-ui]")) return;
-      world.breakApart(true); setHint("Three ordinary beams. Let go.");
+      world.breakApart(true);
     };
-    const up = () => { if (world && world.broken > 0.01) { world.breakApart(false); setHint("Watch them climb forever · Hold to take it apart"); } };
+    const up = () => { if (world && world.broken > 0.01) world.breakApart(false); };
     addEventListener("pointerdown", down); addEventListener("pointerup", up);
     return () => { removeEventListener("pointerdown", down); removeEventListener("pointerup", up); };
   }, []);
@@ -68,9 +72,6 @@ export default function Home({ ready }) {
   useEffect(() => {
     if (!ready) return;
     const ctx = gsap.context(() => {
-      // premise words light up as you read
-      const words = root.current.querySelectorAll(".premise__text .w");
-      if (!reduceMotion) gsap.to(words, { opacity: 1, ease: "none", stagger: 0.1, duration: 0.5, scrollTrigger: { trigger: ".premise__text", start: "top 80%", end: "bottom 45%", scrub: true } });
       const float = (el, trigger) => gsap.timeline({ scrollTrigger: { trigger, start: "top bottom", end: "bottom top", scrub: true } })
         .fromTo(el, { y: 90, opacity: 0 }, { y: 0, opacity: 1, ease: "none", duration: 0.32 })
         .to(el, { y: 0, opacity: 1, duration: 0.36 })
@@ -78,9 +79,6 @@ export default function Home({ ready }) {
       if (!reduceMotion) {
         root.current.querySelectorAll(".s-ex").forEach((s) => float(s.querySelector(".placard"), s));
         float(".dive__title", ".s-dive");
-        // horizon theme: at the horizon the headline itself is pulled in — stretched thin and dragged towards the hole
-        if (THEME === "horizon") gsap.to(".dive__title > *", { scaleY: 3.6, scaleX: 0.16, xPercent: 150, yPercent: 70, skewY: -20, filter: "blur(5px)", opacity: 0, transformOrigin: "100% 50%", ease: "power2.in", stagger: 0.14,
-          scrollTrigger: { trigger: ".s-dive", start: "bottom 82%", end: "bottom 22%", scrub: true } });
         float(".bottom__text", ".s-bottom");
         gsap.fromTo(".s-hero .hero__ui", { opacity: 1 }, { opacity: 0, ease: "none", scrollTrigger: { trigger: ".s-hero", start: "top top", end: "bottom 40%", scrub: true } });
         gsap.from(".s-hero .hero__ui > *", { y: 24, opacity: 0, duration: 1.1, ease: "expo.out", stagger: 0.1, delay: 1.6 });
@@ -90,14 +88,13 @@ export default function Home({ ready }) {
         if (reduceMotion) { el.textContent = to; return; }
         ScrollTrigger.create({ trigger: el, start: "top 85%", once: true, onEnter: () => gsap.to(o, { v: to, duration: 1.8, ease: "power3.out", onUpdate: () => (el.textContent = Math.round(o.v)) }) });
       });
-      gsap.from(".plan__card", { y: 60, opacity: 0, duration: 1.1, ease: "expo.out", stagger: 0.08, scrollTrigger: { trigger: ".plan__cards", start: "top 85%", once: true } });
-      gsap.from(".end__title, .end__cta, .end__sub", { y: 60, opacity: 0, stagger: 0.1, duration: 1.2, ease: "expo.out", scrollTrigger: { trigger: ".s-end", start: "top 35%", once: true } });
+            gsap.from(".end__title, .end__cta, .end__sub", { y: 60, opacity: 0, stagger: 0.1, duration: 1.2, ease: "expo.out", scrollTrigger: { trigger: ".s-end", start: "top 35%", once: true } });
     }, root);
     ScrollTrigger.refresh();
     return () => ctx.revert();
   }, [ready]);
 
-  const premise = "It only works from one angle. Walk around it and the staircase that climbs forever turns out to be thirty-two ordinary blocks. That is the whole fest: things that shouldn’t work, working anyway — for exactly as long as you look at them right. It was Ambiora. Now it is";
+  const premise = "It only works from one angle. Walk around it and the staircase that climbs forever is thirty-two ordinary blocks. That is the whole fest. It was Ambiora. Now it is";
 
   return (
     <div className={`home ${rewinding ? "is-rewinding" : ""}`} ref={root}>
@@ -105,20 +102,17 @@ export default function Home({ ready }) {
       {/* 0 · hero */}
       <section className="s s-hero" data-stop="0">
         <div className="hero__ui">
-          <div className="hero__meta mono">
-            <span>{FEST.tagline}</span>
-            <span className="hide-sm">Formerly {FEST.formerly}</span>
-            <span>Edition {FEST.edition}</span>
-          </div>
           <div className="hero__bottom">
             <div className="hero__left">
               <h1 className="sr">{FEST.name} {FEST.edition} — {FEST.theme}</h1>
-              <p className="hero__kicker mono">This year’s theme</p>
-              <p className="hero__hint mono"><span className="dot" />{hint}</p>
+              <p className="hero__tag">{FEST.tagline}</p>
+              <div className="hero__cta">
+                <TLink to="/events" className="btn btn--solid">Explore events <i>→</i></TLink>
+                <TLink to="/register" className="btn btn--ghost">Register</TLink>
+              </div>
             </div>
             <div className="hero__right">
               <Countdown compact />
-              <a className="cue mono" href="#premise" onClick={(e) => { e.preventDefault(); document.querySelector(".s-premise").scrollIntoView({ behavior: "smooth" }); }}><span>Scroll</span><i /><span>to see the trick</span></a>
             </div>
           </div>
         </div>
@@ -127,10 +121,10 @@ export default function Home({ ready }) {
       {/* 1 · the trick */}
       <section className="s s-premise" id="premise" data-stop="1">
         <div className="premise__col">
-          <p className="mono eyebrow">The premise</p>
+          <p className="mono eyebrow">About the theme</p>
           <p className="premise__text">
             {premise.split(" ").map((w, i) => <span className="w" key={i}>{w} </span>)}
-            <em className="w">{FEST.name}.</em> <span className="w">Same ship, every plank replaced.</span>
+            <em className="w">{FEST.name}.</em>
           </p>
         </div>
       </section>
@@ -138,8 +132,8 @@ export default function Home({ ready }) {
 
       {/* into the tesseract */}
       <section className="s s-dive" data-stop={STOP.descent}>
-        <p className="mono eyebrow">{THEME === "horizon" ? "Towards the horizon" : "Into the tesseract"}</p>
-        <h2 className="dive__title"><span>{EVENTS.length} rooms.</span><span>Every one of them</span><em>is the same room.</em></h2>
+        <p className="mono eyebrow">The events</p>
+        <h2 className="dive__title"><span>{EVENTS.length} events.</span><span>Scroll to walk</span><span>through them.</span></h2>
       </section>
 
       {/* the rooms: pinned panel, camera walks the corridor */}
@@ -147,47 +141,32 @@ export default function Home({ ready }) {
 
       {/* bottom */}
       <section className="s s-bottom" data-stop={STOP.bottom}>
-        <p className="mono eyebrow">{THEME === "horizon" ? "The event horizon" : "The far wall of the tesseract"}</p>
+        <p className="mono eyebrow">Techfiesta in numbers</p>
         <p className="bottom__text">
-          <span className="n" data-count="3">0</span> days. <span className="n" data-count="15">0</span> events. <span className="n" data-count="7">0</span> clubs. <span className="n" data-count="24">0</span> hours of a hackathon that never sleeps. <span className="n" data-count="1">0</span> name, <em>changed.</em>
+          <span className="n" data-count="3">0</span> days, <span className="n" data-count="15">0</span> events, <span className="n" data-count="7">0</span> clubs and a <span className="n" data-count="24">0</span>-hour hackathon.
         </p>
       </section>
 
       {/* plan your visit — a solid slab over the world */}
       <section className="plan" data-ui>
         <div className="plan__head">
-          <p className="mono eyebrow">Plan the three days</p>
-          <h2>Pick a room.<br /><em>Any room.</em></h2>
+          <p className="mono eyebrow">Plan your visit</p>
+          <h2>Plan your three days</h2>
           <Countdown />
         </div>
-        <div className="plan__cards">
-          <TLink to="/events" className="plan__card" data-cursor="Open">
-            <span className="mono">01 — Exhibits</span><b>Browse all {EVENTS.length}</b><p>Filter by day, by kind, or by which paradox you like best.</p><i>→</i>
-          </TLink>
-          <TLink to="/schedule" className="plan__card" data-cursor="Open">
-            <span className="mono">02 — Schedule</span><b>Hour by hour</b><p>See what clashes before it does. Timings are provisional.</p><i>→</i>
-          </TLink>
-          <TLink to="/register" className="plan__card plan__card--acc" data-cursor="Go">
-            <span className="mono">03 — Register</span><b>Save your seat</b><p>One form, every event. Team leaders register for the crew.</p><i>→</i>
-          </TLink>
-        </div>
-        <div className="partners">
-          <p className="mono eyebrow">Partners</p>
-          <div className="partners__row">{["Title partner", "Exhibit partner", "Exhibit partner", "Community partner"].map((t, i) => <div className="logo-slot logo-slot--light" key={i}><span className="mono">{t} — open</span></div>)}</div>
-          <TLink to="/sponsors" className="link mono">Become a partner →</TLink>
-        </div>
-        <div className="marquee" aria-label="Open to every NMIMS campus">
-          <div className="marquee__in">{[0, 1].map((k) => <span key={k}>{FEST.campuses.filter((c) => c !== "Other").map((c) => <span key={c}>{c}<b>/</b></span>)}</span>)}</div>
-        </div>
+        <ul className="plan__list">
+          <li><TLink to="/events"><b>All events</b><span>Every event, with timings and how to join</span><i aria-hidden="true">→</i></TLink></li>
+          <li><TLink to="/schedule"><b>Schedule</b><span>Three days, hour by hour</span><i aria-hidden="true">→</i></TLink></li>
+          <li><TLink to="/register"><b>Register</b><span>One form for every event</span><i aria-hidden="true">→</i></TLink></li>
+        </ul>
       </section>
 
       {/* top */}
       <section className="s s-end" data-stop={STOP.top}>
-        <p className="mono eyebrow">Look up.</p>
-        <h2 className="end__title">The last step<br />is the <em>first.</em></h2>
+        <h2 className="end__title">Ready to register?</h2>
         {/* the reveal moves the wrapper; the button's own transform belongs to the magnetic hover */}
         <div className="end__cta"><TLink to="/register" className="btn btn--solid btn--xl mono" data-cursor="Go">Register for {FEST.name} ’{FEST.edition.slice(2)} <i>→</i></TLink></div>
-        <p className="end__sub">Teams of one to five. Only the team leader registers for the whole crew.</p>
+        <p className="end__sub">For team events, only the team leader registers for everyone.</p>
       </section>
     </div>
   );

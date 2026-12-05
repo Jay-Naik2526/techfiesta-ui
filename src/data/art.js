@@ -2,7 +2,7 @@
    rendered live in the UI (animated by CSS) and baked into the 3D frames. */
 const S = (inner, label) =>
   `<svg class="art-svg" viewBox="0 0 300 270" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${label}">${inner}</svg>`;
-const qmark = `style="font:italic 400 54px 'Instrument Serif',serif;letter-spacing:0;text-transform:none"`;
+const qmark = `style="font:800 54px 'Syne',sans-serif;letter-spacing:0;text-transform:none"`;
 
 export const ART = {
   meno: () => S(`<path class="dash-run" d="M34 224 C96 232 66 150 128 160 S206 116 172 76 S244 40 260 66"/><circle cx="34" cy="224" r="5" class="fill-acc"/><text x="236" y="52" class="acc" ${qmark}>?</text><text x="30" y="252">You are here. It is somewhere.</text>`, "A dashed path winding toward a question mark"),
@@ -49,10 +49,10 @@ export const ART = {
 
 /* Standalone version for <img>/canvas use: external CSS doesn't reach inside, so inline it. */
 export function artAsImageSrc(key, w = 1200, h = 1080) {
-  const css = `<style>text{font:500 9.5px 'DM Mono',monospace;letter-spacing:.06em;fill:#0b0d1c;stroke:none;text-transform:uppercase}.acc{fill:#6a4dff;stroke:#6a4dff}.fill-acc{fill:#6a4dff;stroke:none}.on-acc{fill:#0b0d1c}.plank[style*="--i:0"],.plank[style*="--i:2"],.plank[style*="--i:3"]{fill:#6a4dff}.cell[style*="--i:3"]{fill:#6a4dff}</style>`;
+  const css = `<style>text{font:500 9.5px ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.06em;fill:#090B1A;stroke:none;text-transform:uppercase}.acc{fill:#5B4BDB;stroke:#5B4BDB}.fill-acc{fill:#5B4BDB;stroke:none}.on-acc{fill:#090B1A}.plank[style*="--i:0"],.plank[style*="--i:2"],.plank[style*="--i:3"]{fill:#5B4BDB}.cell[style*="--i:3"]{fill:#5B4BDB}</style>`;
   const src = ART[key]()
-    .replace('<svg class="art-svg"', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" style="color:#0b0d1c"`)
+    .replace('<svg class="art-svg"', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" style="color:#090B1A"`)
     .replace(/role="img"[^>]*?>/, (m) => m + css)
-    .replace(/var\(--acc\)/g, "#6a4dff");
+    .replace(/var\(--acc\)/g, "#5B4BDB");
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src);
 }

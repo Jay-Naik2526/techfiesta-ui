@@ -32,5 +32,5 @@ export function SplitTitle({ as: Tag = "h1", text, className = "", delay = 0.1, 
   );
 }
 
-export const pad2 = (n) => String(n).padStart(2, "0");
+export const pad2 = (n) => String(n);
 export { ART };

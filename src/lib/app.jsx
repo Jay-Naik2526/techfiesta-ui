@@ -3,39 +3,62 @@ import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import { World } from "../world/World.js";
-import { FOLD } from "../components/Curtain.jsx";
-
-/* where the last press landed: page transitions fold outward from it */
-const press = { x: innerWidth / 2, y: innerHeight / 2 };
-addEventListener("pointerdown", (e) => { press.x = e.clientX; press.y = e.clientY; }, true);
-const foldFrom = () => Math.min(FOLD.rows - 1, Math.floor((press.y / innerHeight) * FOLD.rows)) * FOLD.cols + Math.min(FOLD.cols - 1, Math.floor((press.x / innerWidth) * FOLD.cols));
 
 gsap.registerPlugin(ScrollTrigger);
 
-/* ─── singletons: one world, one scroller, for the life of the tab ─── */
+/* ─── singletons ─── */
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-export const lenis = new Lenis({ lerp: 0.085, smoothWheel: !reduceMotion });
+export const lenis = new Lenis({ lerp: 0.1, smoothWheel: !reduceMotion });
 lenis.on("scroll", ScrollTrigger.update);
 lenis.stop();
 
-let world = null;
-try { world = new World(document.getElementById("webgl")); }
-catch (err) { console.warn("WebGL unavailable", err); document.documentElement.classList.add("no-webgl"); }
-export { world };
-if (import.meta.env.DEV) window.__world = world; // debugging handle, dev only
+/* The 3D world is the heavy part (three.js, shaders). It is loaded only when the home page needs it, and it
+   sleeps whenever another page is open — so event pages, the schedule, registration etc. never pay for it. */
+export let world = null;
+export const boot = { gated: false };          // true while the opening loader owns the first reveal
+let booting = null;
+
+export function bootWorld() {
+  if (booting) return booting;
+  booting = (async () => {
+    try {
+      const [{ World }] = await Promise.all([
+        import("../world/World.js"),
+        Promise.all([document.fonts.load("800 100px Syne"), document.fonts.load("700 100px Syne"), document.fonts.load("500 20px Manrope"), document.fonts.load("700 20px Manrope")]).catch(() => {})
+      ]);
+      world = new World(document.getElementById("webgl"));
+      if (import.meta.env.DEV) window.__world = world;
+      await world.bake();
+    } catch (err) {
+      console.warn("WebGL unavailable", err);
+      document.documentElement.classList.add("no-webgl");
+      world = null;
+    }
+    return world;
+  })();
+  return booting;
+}
+
+/* show and run the world, or hide it and stop all of its work */
+export function setWorldActive(on) {
+  document.documentElement.classList.toggle("world-on", !!(on && world));
+  if (world) {
+    world.active = !!on;
+    if (on) { world.sCur = world.stopSource(); world.resize(); }
+  }
+}
 
 gsap.ticker.lagSmoothing(0);
-gsap.ticker.add((t) => { lenis.raf(t * 1000); world?.tick(); });
-addEventListener("resize", () => { world?.resize(); ScrollTrigger.refresh(); });
+gsap.ticker.add((t) => { lenis.raf(t * 1000); if (world?.active) world.tick(); });
+addEventListener("resize", () => { if (world?.active) world.resize(); ScrollTrigger.refresh(); });
 
-/* ─── page titles used by the transition curtain ─── */
-export const PAGE_NAMES = { "/": "Paradox", "/events": "Exhibits", "/schedule": "Schedule", "/register": "Register", "/about": "About", "/contact": "Contact", "/sponsors": "Partners" };
-export const nameFor = (path) => PAGE_NAMES[path] || (path.startsWith("/events/") ? "Exhibit" : "Lost");
+/* ─── page titles ─── */
+export const PAGE_NAMES = { "/": "Paradox", "/events": "Events", "/schedule": "Schedule", "/register": "Register", "/about": "About", "/contact": "Contact", "/sponsors": "Partners" };
+export const nameFor = (path) => PAGE_NAMES[path] || (path.startsWith("/events/") ? "Event" : "Lost");
 
-/* ─── transitions ─── */
+/* ─── navigation ─── */
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
@@ -57,37 +80,34 @@ export function AppProvider({ children }) {
   const go = useCallback((to, { curtain = true, replace = false } = {}) => {
     if (busy.current) return;
     const path = to.split("?")[0];
-    if (to === location.pathname + location.search) { lenis.scrollTo(0, { duration: 1.4 }); return; }
+    if (to === location.pathname + location.search) { lenis.scrollTo(0, { duration: 1 }); return; }
     const el = document.getElementById("curtain");
-    if (!curtain || reduceMotion || !el) { navigate(to, { replace }); return; }
+    // a quick dip to black only when the 3D world is involved (it needs a moment to appear or go); other pages swap instantly
+    const worldInvolved = path === "/" || location.pathname === "/";
+    if (!curtain || reduceMotion || !el || !worldInvolved) { navigate(to, { replace }); return; }
     busy.current = true; viaCurtain.current = true;
-    el.querySelector("[data-curtain-title]").textContent = nameFor(path);
-    el.querySelector("[data-curtain-path]").textContent = path === "/" ? "/ home" : path;
-    gsap.timeline({ onComplete: () => { navigate(to); } })
-      .set(el, { visibility: "visible" })
-      .fromTo(el.querySelectorAll(".fold__cell"), { rotateX: -96, opacity: 0, scale: 0.8 },
-        { rotateX: 0, opacity: 1, scale: 1.015, duration: 0.5, ease: "power3.out", stagger: { grid: [FOLD.rows, FOLD.cols], from: foldFrom(), amount: 0.4 } })
-      .fromTo(el.querySelectorAll("[data-curtain-line]"), { yPercent: 110 }, { yPercent: 0, duration: 0.55, ease: "expo.out", stagger: 0.05 }, "-=0.3");
+    gsap.timeline({ onComplete: () => navigate(to) }).set(el, { visibility: "visible" }).fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power2.out" });
   }, [location.pathname, location.search, navigate]);
 
-  // after every route change: restore (Back/Forward) or jump to top, refresh scroll maths, lift the curtain
+  // after every route change: restore scroll (Back/Forward) or go to top, refresh scroll maths, set the title, lift the curtain
   useEffect(() => {
+    const onHome = location.pathname === "/";
     const saved = navType === "POP" ? positions.current.get(location.key) : undefined;
+    if (!location.pathname.startsWith("/events/")) document.title = onHome ? "Techfiesta ’26 — Paradox" : `${nameFor(location.pathname)} — Techfiesta ’26`;   // an event page names itself
+    lenis.options.smoothWheel = onHome && !reduceMotion;        // the dive is smoothed; ordinary pages scroll natively
     lenis.scrollTo(0, { immediate: true, force: true });
     requestAnimationFrame(() => requestAnimationFrame(() => {
       ScrollTrigger.refresh();
       if (saved) lenis.scrollTo(saved, { immediate: true, force: true });
     }));
-    if (document.documentElement.classList.contains("is-ready") && !document.getElementById("menu")?.matches("[aria-hidden='false']")) lenis.start();
+    if (document.documentElement.classList.contains("is-ready")) lenis.start();
     busy.current = false;
     const el = document.getElementById("curtain");
     if (!el) return;
     if (viaCurtain.current) {
       viaCurtain.current = false;
-      gsap.timeline({ delay: 0.15, onComplete: () => { busy.current = false; gsap.set(el, { visibility: "hidden" }); } })
-        .to(el.querySelectorAll("[data-curtain-line]"), { yPercent: -110, duration: 0.45, ease: "power3.in", stagger: 0.04 })
-        .to(el.querySelectorAll(".fold__cell"), { rotateX: 96, opacity: 0, scale: 0.8, duration: 0.55, ease: "power3.in", stagger: { grid: [FOLD.rows, FOLD.cols], from: "center", amount: 0.38 } }, "-=0.2");
-    } else gsap.set(el, { visibility: "hidden" });
+      gsap.to(el, { opacity: 0, duration: 0.35, delay: 0.12, ease: "power2.in", onComplete: () => gsap.set(el, { visibility: "hidden" }) });
+    } else gsap.set(el, { visibility: "hidden", opacity: 0 });
   }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* back: previous in-app page if there is one, otherwise a sensible parent */
@@ -95,10 +115,10 @@ export function AppProvider({ children }) {
     if ((window.history.state?.idx ?? 0) > 0) navigate(-1); else go(fallback);
   }, [navigate, go]);
 
-  return <Ctx.Provider value={{ go, back, world, lenis }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ go, back, lenis }}>{children}</Ctx.Provider>;
 }
 
-/* Link that runs the curtain. Modified clicks (new tab etc.) behave normally. */
+/* Link that runs the curtain when the 3D world is involved. Modified clicks (new tab etc.) behave normally. */
 export function TLink({ to, children, curtain = true, replace, onClick, ...rest }) {
   const { go } = useApp();
   return (
@@ -110,7 +130,5 @@ export function TLink({ to, children, curtain = true, replace, onClick, ...rest 
   );
 }
 
-/* Ask the camera to go somewhere for the lifetime of a page. */
-export function useWorldMode(mode, deps = []) {
-  useEffect(() => { world?.setMode(mode); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
-}
+/* Pages used to steer the 3D camera. Only the home page has a world now, so this does nothing. */
+export function useWorldMode() {}

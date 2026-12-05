@@ -1,7 +1,7 @@
 /* Paradox diagrams (live SVG) */
 .art { width: 100%; height: 100%; display: grid; place-items: center; color: #0b0d1c; }
 .art-svg { width: 100%; height: 100%; overflow: visible; }
-.art-svg text { font: 500 9.5px var(--mono); letter-spacing: 0.06em; fill: currentColor; stroke: none; text-transform: uppercase; }
+.art-svg text { font: 500 9.5px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.06em; fill: currentColor; stroke: none; text-transform: uppercase; }
 .art-svg .acc { fill: var(--acc); stroke: var(--acc); }
 .art-svg .fill-acc { fill: var(--acc); stroke: none; }
 .art-svg text.on-acc { fill: #0b0d1c; }

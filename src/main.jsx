@@ -6,6 +6,7 @@ import "./styles/base.css";
 import "./styles/shell.css";
 import "./styles/pages.css";
 import "./styles/art.css";
+import "./styles/clean.css";
 
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>

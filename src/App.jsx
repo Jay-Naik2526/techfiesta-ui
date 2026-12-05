@@ -1,16 +1,10 @@
 import { useEffect, useState } from "react";
-import { installMicro } from "./lib/micro.js";
+import { Routes, Route, useLocation } from "react-router-dom";
+import { AppProvider, boot, bootWorld, setWorldActive, lenis } from "./lib/app.jsx";
 import Ask from "./components/Ask.jsx";
 import TabBar from "./components/TabBar.jsx";
-import Sponsors from "./pages/Sponsors.jsx";
-import { Routes, Route, useNavigate } from "react-router-dom";
-import { AppProvider, world } from "./lib/app.jsx";
-import { EVENTS } from "./data/events.js";
 import Loader from "./components/Loader.jsx";
-import Cursor from "./components/Cursor.jsx";
 import Nav from "./components/Nav.jsx";
-import Menu from "./components/Menu.jsx";
-import Hud from "./components/Hud.jsx";
 import Curtain from "./components/Curtain.jsx";
 import Footer from "./components/Footer.jsx";
 import Home from "./pages/Home.jsx";
@@ -20,32 +14,45 @@ import Schedule from "./pages/Schedule.jsx";
 import Register from "./pages/Register.jsx";
 import About from "./pages/About.jsx";
 import Contact from "./pages/Contact.jsx";
+import Sponsors from "./pages/Sponsors.jsx";
 import NotFound from "./pages/NotFound.jsx";
 
-function FrameClicks() {
-  const navigate = useNavigate();
-  useEffect(() => world?.on("click", (i) => navigate(`/events/${EVENTS[i].slug}`)), [navigate]);
-  return null;
+/* The home page owns the 3D world: it loads it on arrival, runs it while the page is open, and puts it to sleep on the way out. */
+function HomeRoute({ ready }) {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    let on = true;
+    bootWorld().then((w) => {
+      if (!on) return;
+      setWorldActive(true);
+      if (w && !boot.gated && !w.assembled) w.assemble({ rewind: false });   // arrived from another page: no opening ceremony
+      setUp(true);
+    });
+    return () => { on = false; setWorldActive(false); };
+  }, []);
+  return up ? <Home ready={ready} /> : <div className="home-wait mono" role="status">Loading…</div>;
 }
 
 export default function App() {
+  const { pathname } = useLocation();
+  const [gated] = useState(() => (boot.gated = pathname === "/"));      // only a first visit to the home page gets the opening loader
   const [ready, setReady] = useState(false);
-  const [menu, setMenu] = useState(false);
-  useEffect(() => { installMicro(); }, []);
+  useEffect(() => {
+    if (gated) return;
+    document.documentElement.classList.add("is-ready");               // every other page opens straight to its content
+    lenis.start();
+    setReady(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <AppProvider>
-      <FrameClicks />
-      <Loader onDone={() => setReady(true)} />
-      <Cursor />
-      <Nav ready={ready} menuOpen={menu} onMenu={() => setMenu((m) => !m)} />
-      <Menu open={menu} onClose={() => setMenu(false)} />
-      <Hud ready={ready} />
+      {gated && <Loader onDone={() => setReady(true)} />}
+      <Nav ready={ready} />
       <Curtain />
       <Ask />
       <TabBar />
       <main id="page" data-ready={ready}>
         <Routes>
-          <Route path="/" element={<Home ready={ready} />} />
+          <Route path="/" element={<HomeRoute ready={ready} />} />
           <Route path="/events" element={<Events />} />
           <Route path="/events/:slug" element={<EventDetail />} />
           <Route path="/schedule" element={<Schedule />} />

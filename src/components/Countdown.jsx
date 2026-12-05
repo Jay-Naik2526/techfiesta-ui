@@ -10,8 +10,8 @@ export default function Countdown({ compact = false }) {
 
   if (!target) return (
     <div className={`countdown is-tba ${compact ? "is-compact" : ""}`}>
-      <span className="countdown__dot" /><span className="mono">Dates drop soon</span>
-      {!compact && <span className="countdown__sub mono">Follow the socials — they hear first</span>}
+      <span className="countdown__dot" /><span className="mono">Dates to be announced</span>
+      {!compact && <span className="countdown__sub mono">Follow our socials for the announcement</span>}
     </div>
   );
   const diff = Math.max(0, target - now);

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { TLink, lenis, reduceMotion } from "../lib/app.jsx";
-import { STOP } from "../world/World.js";
+import { STOP } from "../world/stops.js";
 import { EVENTS, fmtSlot } from "../data/events.js";
-import { dayLabel } from "../data/fest.js";
 import { pad2 } from "./misc.jsx";
 
 /* The events chapter of the home journey.
@@ -55,37 +54,24 @@ export default function Rooms() {
     <section className="rooms" aria-label="The rooms">
       <div className="rooms__sticky">
         <div className="rooms__panel" data-ui>
-          <div className="rooms__head mono">
-            <span>The rooms <em className="rooms__hint">· ↑ ↓ to walk</em></span>
-            <span className="rooms__count"><b>{pad2(active + 1)}</b> / {pad2(EVENTS.length)}</span>
+          <div className="rooms__head">
+            <span className="mono rooms__count">Event <b>{pad2(active + 1)}</b> of {pad2(EVENTS.length)}</span>
+            <span className="rooms__nav">
+              <button onClick={() => jump(Math.max(0, active - 1))} disabled={active === 0} aria-label="Previous event">←</button>
+              <button onClick={() => jump(Math.min(EVENTS.length - 1, active + 1))} disabled={active === EVENTS.length - 1} aria-label="Next event">→</button>
+            </span>
           </div>
-          <div className="rooms__bar"><i style={{ transform: `scaleX(${(active + 1) / EVENTS.length})` }} /></div>
 
           <div className="rooms__body" ref={title} key={e.slug}>
-            <p className="rooms__mask mono acc"><span className="rooms__in">{e.pdx}</span></p>
+            <p className="rooms__mask mono acc"><span className="rooms__in">Fig. {e.no} · {e.pdx}</span></p>
             <h3 className="rooms__title"><span className="rooms__mask"><span className="rooms__in">{e.short || e.title}</span></span></h3>
             <p className="rooms__koan rooms__fade">{e.koan}</p>
-            <div className="rooms__chips rooms__fade mono">
-              <span>{e.category}</span>
-              <span>Day {pad2(e.slots[0].day)} · {dayLabel(e.slots[0].day)}</span>
-              <span>{fmtSlot(e.slots[0])}</span>
-              <span>{e.by}</span>
-            </div>
+            <p className="rooms__meta rooms__fade">{e.category} · Day {pad2(e.slots[0].day)} · {fmtSlot(e.slots[0])}</p>
             <div className="rooms__actions rooms__fade">
-              <TLink to={`/events/${e.slug}`} curtain={false} className="btn btn--solid mono" data-cursor="Enter">Enter the room <i>→</i></TLink>
-              <TLink to={`/register?event=${e.slug}`} className="btn btn--ghost mono">Register</TLink>
+              <a href={`/events/${e.slug}`} target="_blank" rel="noopener" className="btn btn--solid">View event <i>↗</i></a>
+              <TLink to={`/register?event=${e.slug}`} className="btn btn--ghost">Register</TLink>
             </div>
           </div>
-
-          <ol className="rooms__index" aria-label="All rooms">
-            {EVENTS.map((x, i) => (
-              <li key={x.slug}>
-                <button className={i === active ? "is-on" : ""} onClick={() => jump(i)} aria-current={i === active ? "true" : undefined}>
-                  <span className="mono">{x.no}</span><span>{x.short || x.title}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
         </div>
       </div>
       {EVENTS.map((x, i) => (

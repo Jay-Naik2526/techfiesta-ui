@@ -12,3 +12,6 @@ _prototype/
 
 # local tool config
 .claude/
+
+# graphify output (generated; rebuild with `graphify update .`)
+graphify-out/

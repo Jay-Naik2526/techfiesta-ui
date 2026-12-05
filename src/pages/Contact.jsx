@@ -19,7 +19,7 @@ function Item({ q, a, i }) {
   };
   return (
     <div className={`faq__item ${open ? "is-open" : ""}`}>
-      <h3><button aria-expanded={open} aria-controls={`faq-${i}`} onClick={toggle}><span className="mono">0{i + 1}</span>{q}<i aria-hidden="true">+</i></button></h3>
+      <h3><button aria-expanded={open} aria-controls={`faq-${i}`} onClick={toggle}><span className="mono">{i + 1}</span>{q}<i aria-hidden="true">+</i></button></h3>
       <div className="faq__body" id={`faq-${i}`} ref={body} role="region"><p>{a}</p></div>
     </div>
   );
@@ -32,8 +32,8 @@ export default function Contact() {
   return (
     <div className="page contact">
       <header className="page-head">
-        <p className="mono eyebrow">Contact & FAQ</p>
-        <SplitTitle text="Ask anything. We answer most things." className="page-title" accent={["most"]} />
+        <p className="mono eyebrow">Contact and FAQ</p>
+        <SplitTitle text="Questions about Techfiesta" className="page-title" />
       </header>
 
       <section className="slab slab--split" data-ui>

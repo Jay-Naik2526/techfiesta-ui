@@ -3,7 +3,7 @@
    cube swells and swallows the outer one. Edges and nodes glow (they feed the bloom); faces are faint panes. */
 import * as THREE from "three";
 
-export function createHypercube({ R = 4.5, near = 0x39e1ff, far = 0x7c5cff } = {}) {
+export function createHypercube({ R = 4.5, near = 0xa8b2ff, far = 0x5b4bdb } = {}) {
   const group = new THREE.Group();
   const V4 = Array.from({ length: 16 }, (_, i) => [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1, i & 8 ? 1 : -1]);
   const E = []; for (let i = 0; i < 16; i++) for (let b = 0; b < 4; b++) { const j = i ^ (1 << b); if (i < j) E.push([i, j]); }
@@ -84,6 +84,6 @@ export function createHypercube({ R = 4.5, near = 0x39e1ff, far = 0x7c5cff } = {
 function glowTex() {
   const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
   const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
-  g.addColorStop(0, "rgba(150,170,255,0.55)"); g.addColorStop(0.3, "rgba(110,90,255,0.2)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  g.addColorStop(0, "rgba(168,178,255,0.55)"); g.addColorStop(0.3, "rgba(91,75,219,0.25)"); g.addColorStop(1, "rgba(0,0,0,0)");
   x.fillStyle = g; x.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c);
 }

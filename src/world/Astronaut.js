@@ -27,16 +27,16 @@ function patch(accent) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-export function createAstronaut({ accent = 0x7c5cff, glow = 0x39e1ff } = {}) {
+export function createAstronaut({ accent = 0x5b4bdb, glow = 0xa8b2ff } = {}) {
   const root = new THREE.Group(), rig = new THREE.Group();
   rig.scale.setScalar(0.78); rig.position.y = 0.2; root.add(rig);
   const mats = [];
   const M = (o) => { const m = new THREE.MeshStandardMaterial(o); mats.push(m); return m; };
   const bump = quilt();
-  const suit = M({ color: 0xbfc5d8, roughness: 0.88, bumpMap: bump, bumpScale: 1.4 });
-  const soft = M({ color: 0x6d7490, roughness: 0.92, bumpMap: bump, bumpScale: 1.8 });
-  const hard = M({ color: 0xcdd2e2, roughness: 0.34, metalness: 0.15 });
-  const dark = M({ color: 0x141829, roughness: 0.38, metalness: 0.7 });
+  const suit = M({ color: 0xa3a8c4, roughness: 0.9, bumpMap: bump, bumpScale: 1.4 });
+  const soft = M({ color: 0x525a7a, roughness: 0.92, bumpMap: bump, bumpScale: 1.8 });
+  const hard = M({ color: 0xb4b9d2, roughness: 0.4, metalness: 0.12 });
+  const dark = M({ color: 0x090b1a, roughness: 0.38, metalness: 0.7 });
   const band = M({ color: accent, roughness: 0.45, emissive: accent, emissiveIntensity: 0.35 });
   const visorMat = new THREE.MeshPhysicalMaterial({ color: 0xffb04a, metalness: 1, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04 }); mats.push(visorMat);
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(glow).multiplyScalar(2.2), toneMapped: false });

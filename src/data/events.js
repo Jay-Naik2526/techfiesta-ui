@@ -89,7 +89,7 @@ export const EVENTS = [
   }
 ];
 
-EVENTS.forEach((e, i) => { e.index = i; e.no = String(i + 1).padStart(2, "0"); });
+EVENTS.forEach((e, i) => { e.index = i; e.no = String(i + 1); });
 
 export const bySlug = (slug) => EVENTS.find((e) => e.slug === slug);
 

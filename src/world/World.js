@@ -13,9 +13,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { createAstronaut } from "./Astronaut.js";
 import { createHypercube } from "./Hypercube.js";
-import { createSpace } from "./Space.js";
-import { THEME } from "../lib/theme.js";
-import { sound } from "../lib/sound.js";
+import { STOP, STOPS, STOP_LABELS } from "./stops.js";
 import gsap from "gsap";
 import { EVENTS } from "../data/events.js";
 import { FEST, dayLabel } from "../data/fest.js";
@@ -26,7 +24,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (x) => x * x * (3 - 2 * x);
 const N = EVENTS.length;
-export const PAL = { void: 0x05060d, beam: 0x161b38, stone: 0xc3c7de, violet: 0x7c5cff, blue: 0x4da3ff, cyan: 0x39e1ff, magenta: 0xff4fd8, white: 0xe8e9ff };
+export const PAL = { void: 0x090b1a, beam: 0x222862, stone: 0xd3d6ea, violet: 0x5b4bdb, blue: 0x6f8cff, cyan: 0xa8b2ff, magenta: 0x8f9bff, white: 0xeef0fb };
 
 /* ─── the stair: a loop of 32 steps that climbs and still meets its own start ───
    Steps go +x 10, +z 10, −x 6, −z 6 while rising a quarter-step each. The loop "fails to close"
@@ -56,20 +54,12 @@ const LAT = { x: [-6, 6], y: [-6, 6], z: [-26, 6] };
 const VOID_R = 21;
 
 /* ─── each event is a cell of the tesseract, deeper and deeper along a twisting path ─── */
-/* horizon theme: the rooms are inside the black hole, on a spiral around its axis */
-const HORIZON = THEME === "horizon";
-const HOLE = V(6, -30, -260), HOLE_RS = 9, AXIS = V(0, -0.22, -1).normalize();
-const AX1 = V(1, 0, 0), AX2 = new THREE.Vector3().crossVectors(AXIS, AX1).normalize();
-const HELIX0 = 46, PITCH = 24, DEPTH = HELIX0 + (EVENTS.length - 1) * PITCH + 150;
 const cellAt = (i) => {
-  if (HORIZON) { const th = i * 1.05; return HOLE.clone().addScaledVector(AXIS, HELIX0 + i * PITCH).addScaledVector(AX1, Math.cos(th) * 11).addScaledVector(AX2, Math.sin(th) * 11); }
   const gx = Math.round(Math.sin(i * 1.3) * 1.2), gy = Math.round(Math.cos(i * 0.9));
   return V(CELL / 2 + gx * CELL, CELL / 2 + gy * CELL, -30 - i * 2 * CELL);
 };
 
-export const STOP = { hero: 0, trick: 1, descent: 2, ex0: 3, bottom: 3 + N, top: 4 + N };
-export const STOPS = STOP.top + 1;
-export const STOP_LABELS = ["The stair", "The trick", THEME === "horizon" ? "Towards the horizon" : "Into the tesseract", ...EVENTS.map((e) => `Nº ${e.no} · ${e.short || e.title}`), THEME === "horizon" ? "The event horizon" : "The far wall", "Back to the start"];
+export { STOP, STOPS, STOP_LABELS };
 
 export class World {
   constructor(canvas) {
@@ -77,6 +67,7 @@ export class World {
     this.small = matchMedia("(max-width: 899px)").matches;
     this.reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+    this.active = false;                        // the page decides when the world draws; off = no work at all
     this.mode = { type: "journey" };
     this.stopSource = () => 0;
     this.sCur = 0;
@@ -99,14 +90,14 @@ export class World {
   /* ═════════════ construction ═════════════ */
   _build() {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.small, powerPreference: "high-performance" }));
-    this.dpr = Math.min(devicePixelRatio, this.small ? 1.3 : 1.75);
+    this.dpr = Math.min(devicePixelRatio, this.small ? 1 : 1.25);     // fewer pixels is the biggest single saving; the scene is soft-lit, it does not need retina sharpness
     r.setPixelRatio(this.dpr);
     r.setSize(innerWidth, innerHeight);
     r.toneMapping = THREE.ACESFilmicToneMapping;     // filmic, with contrast (AgX read flat and soft here)
     r.toneMappingExposure = 0.95;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = !this.small;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap;
 
     const scene = (this.scene = new THREE.Scene());
     scene.background = new THREE.Color(PAL.void);
@@ -117,36 +108,30 @@ export class World {
     this.camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.2, 900);
 
     /* lights: cool key from above, violet rim from below-behind, a lantern that travels with the camera */
-    scene.add(new THREE.HemisphereLight(0xa9b8ff, 0x0b0820, 0.18));
-    const key = new THREE.DirectionalLight(0xe3e7ff, 2.8);
+    scene.add(new THREE.HemisphereLight(0xa8b2ff, 0x090b1a, 0.18));
+    const key = new THREE.DirectionalLight(0xeef0fb, 2.8);
     key.position.set(26, 34, -4); key.target.position.set(0, 0, 0); scene.add(key, key.target);
     if (r.shadowMap.enabled) {
-      key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+      key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
       Object.assign(key.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 4, far: 90 });
       key.shadow.bias = -0.0003; key.shadow.normalBias = 0.03; key.shadow.radius = 4;
     }
-    const rim = new THREE.DirectionalLight(0x8b5cff, 2.2); rim.position.set(-22, -8, -16); scene.add(rim);
-    const rim2 = new THREE.DirectionalLight(0x4da3ff, 1.2); rim2.position.set(20, -4, -24); scene.add(rim2);
-    this.lantern = new THREE.PointLight(0xcfd8ff, 9, 26, 1.8); scene.add(this.lantern);
+    const rim = new THREE.DirectionalLight(0x5b4bdb, 1.3); rim.position.set(-22, -8, -16); scene.add(rim);
+    const rim2 = new THREE.DirectionalLight(0x6f8cff, 0.8); rim2.position.set(20, -4, -24); scene.add(rim2);
+    this.lantern = new THREE.PointLight(0xd4daff, 9, 26, 1.8); scene.add(this.lantern);
 
     // (film now plays as the opening shot in the loader, not behind the stair)
     this._stairs();
-    this.theme = THEME;
-    const horizon = this.theme === "horizon";                       // deep space + black hole instead of the lattice
-    if (!horizon) { this._lattice(); this._rooms(); }
+    this._lattice();
+    this._rooms();
     this._cells();
-    if (!horizon) this._tunnel();
-    {  // the far wall. Tesseract theme: a true 4D hypercube. Horizon theme: the black hole you have been falling towards.
+    this._tunnel();
+    {  // the far wall: a true 4D hypercube, turning beyond the end of the lattice
       const last = cellAt(N - 1), p = last.clone().add(V(0, 2, -16)), dir = last.clone().add(V(0, -26, -90)).sub(p).normalize();
       const tan = Math.tan(THREE.MathUtils.degToRad(13.5)), asp = innerWidth / innerHeight;
-      if (horizon) {
-        this.space = createSpace({ small: this.small, center: HOLE.clone(), Rs: HOLE_RS, axis: AXIS.clone(), depth: DEPTH });
-        scene.add(this.space.group);
-      } else {
-        this.hyper = createHypercube({ R: this.small ? 3.2 : 3.3, near: PAL.cyan, far: PAL.violet });
-        this.hyper.group.position.copy(p).addScaledVector(dir, 46).add(this.small ? V(0, 5.5, 0) : V(46 * tan * asp * 0.36, 1.0, 0));
-        scene.add(this.hyper.group);
-      }
+      this.hyper = createHypercube({ R: this.small ? 3.2 : 3.3, near: PAL.cyan, far: PAL.violet });
+      this.hyper.group.position.copy(p).addScaledVector(dir, 46).add(this.small ? V(0, 5.5, 0) : V(46 * tan * asp * 0.36, 1.0, 0));
+      scene.add(this.hyper.group);
     }
 
     this._astronaut();
@@ -158,43 +143,35 @@ export class World {
 
     /* post */
     // composer targets get their own MSAA — the canvas's antialias flag doesn't reach post-processing
-    const rt = new THREE.WebGLRenderTarget(innerWidth * this.dpr, innerHeight * this.dpr, { type: THREE.HalfFloatType, samples: this.small ? 0 : 4 });
+    const rt = new THREE.WebGLRenderTarget(innerWidth * this.dpr, innerHeight * this.dpr, { type: THREE.HalfFloatType, samples: this.small ? 0 : 2 });
     const comp = (this.composer = new EffectComposer(r, rt));
     comp.setPixelRatio(this.dpr); comp.setSize(innerWidth, innerHeight);
     comp.addPass(new RenderPass(scene, this.camera));
-    if (!this.small) {
+    if (false) {   // ambient-occlusion pass removed: it re-renders the scene for normals/depth every frame, for a barely visible gain
       const ao = new GTAOPass(scene, this.camera, innerWidth, innerHeight);
       ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = 0.85;
       ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
       ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       comp.addPass(ao); this.ao = ao;
     }
-    comp.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / (this.small ? 4 : 2), innerHeight / (this.small ? 4 : 2)), 0.65, 0.55, 0.93));
+    comp.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 4, innerHeight / 4), 0.3, 0.4, 0.95));
     comp.addPass(new OutputPass());
     this.finish = new ShaderPass({
       defines: { TAPS: this.small ? 3 : 7 },   // the warp blur: fewer taps on phones
-      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAb: { value: 0.00025 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uFlash: { value: 0 }, uWarp: { value: 0 }, uTrail: { value: Array.from({ length: 6 }, () => new THREE.Vector3(0.5, 0.5, 0)) }, uDark: { value: 0 }, uWhite: { value: 0 }, uHole: { value: new THREE.Vector3(0.5, 0.5, 0) } },
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAb: { value: 0.00025 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uFlash: { value: 0 }, uWarp: { value: 0 } },
       vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform float uAb; uniform vec2 uRes; uniform float uFlash; uniform float uWarp; uniform vec3 uTrail[6]; uniform float uDark; uniform float uWhite; uniform vec3 uHole; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform float uAb; uniform vec2 uRes; uniform float uFlash; uniform float uWarp; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
         vec3 tap(vec2 uv, vec2 o){ return vec3(texture2D(tDiffuse,uv+o).r, texture2D(tDiffuse,uv).g, texture2D(tDiffuse,uv-o).b); }
         void main(){ vec2 c=vUv-0.5; float d=length(c);
           vec2 uv=0.5+c*(1.0-uWarp*0.22*d*d);
-          vec2 bend=vec2(0.0); float lens=0.0; float asp=uRes.x/uRes.y;
-          for(int i=0;i<6;i++){ vec2 dd=vUv-uTrail[i].xy; vec2 da=vec2(dd.x*asp,dd.y); float wv=uTrail[i].z*exp(-dot(da,da)*70.0); bend+=dd*wv; lens+=wv; }
-          uv-=bend*0.3;
-          // horizon theme: your cursor is a pocket black hole — it lenses whatever is behind it (xy = position, z = radius in px)
-          float hr=uHole.z, hpx=1e6;
-          if(hr>0.5){ vec2 hd=vUv-uHole.xy; hpx=length(hd*uRes); uv-=hd*clamp(hr*hr*2.4/(hpx*hpx+hr*hr*0.3),0.0,3.0)*step(hpx,hr*9.0); }
-          vec2 o=c*(uAb+uFlash*0.008+uWarp*0.004)*(1.0+d*4.0)+bend*0.02;
+          vec2 o=c*(uAb+uFlash*0.008+uWarp*0.004)*(1.0+d*4.0);
           vec3 col=vec3(0.0); float tot=0.0;
           for(int i=0;i<TAPS;i++){ float k=float(i)/float(TAPS-1); float w=1.0-k*0.6; col+=tap(0.5+(uv-0.5)*(1.0-k*uWarp*0.07), o)*w; tot+=w; }
           col/=tot;
-          col=mix(col, col*vec3(0.92,0.95,1.08)+vec3(0.006,0.004,0.02), 0.6);      // cool grade, indigo shadows
+          col=mix(col, col*vec3(0.97,0.98,1.05)+vec3(0.004,0.006,0.025), 0.6);      // cool grade, indigo shadows
           col*=mix(1.0, 0.5, smoothstep(0.32, 0.95, d));
           col+=(h(vUv*uRes+fract(uTime)*97.0)-0.5)*0.04;
-          if(hr>0.5){ col*=smoothstep(hr*0.95,hr*1.1,hpx); col+=vec3(1.0,0.86,0.62)*exp(-pow((hpx-hr*1.2)/(hr*0.1),2.0))*0.85; }
-          col*=1.0-uDark; col=mix(col,vec3(1.0,0.97,0.9),uWhite);
           gl_FragColor=vec4(col,1.0); }`
     });
     comp.addPass(this.finish);
@@ -245,14 +222,14 @@ export class World {
     this.stair.castShadow = this.stair.receiveShadow = true;
     // each tread gets a thin glowing lip so the climb reads in the dark
     // proper treads: a lighter slab on every step with a small nosing over the riser
-    this.tread = new THREE.InstancedMesh(new RoundedBoxGeometry(STEP * 1.0, 0.14, STEP * 1.08, 2, 0.03).translate(0, -0.05, STEP * 0.04), new THREE.MeshStandardMaterial({ color: 0xe9ebfb, roughness: 0.42, envMapIntensity: 0.8 }), M);
+    this.tread = new THREE.InstancedMesh(new RoundedBoxGeometry(STEP * 1.0, 0.14, STEP * 1.08, 2, 0.03).translate(0, -0.05, STEP * 0.04), new THREE.MeshStandardMaterial({ color: 0xeef0fb, roughness: 0.42, envMapIntensity: 0.8 }), M);
     this.tread.castShadow = this.tread.receiveShadow = true;
     this.scene.add(this.tread);
     this.lip = new THREE.InstancedMesh(new THREE.BoxGeometry(STEP * 0.98, 0.035, 0.05).translate(0, 0.005, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(PAL.violet).multiplyScalar(2.2) }), M);
     this.scene.add(this.stair, this.lip);
     // a soft violet glow under the stair, so it sits in the void instead of on nothing
     const glowTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
-      const g = x.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, "rgba(124,92,255,0.55)"); g.addColorStop(0.45, "rgba(77,120,255,0.18)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      const g = x.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, "rgba(168,178,255,0.55)"); g.addColorStop(0.45, "rgba(91,75,219,0.2)"); g.addColorStop(1, "rgba(0,0,0,0)");
       x.fillStyle = g; x.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     glow.rotation.x = -Math.PI / 2; glow.position.y = -BLOCK_H - 2.5; this.scene.add(glow);
@@ -262,7 +239,7 @@ export class World {
     // walkers: three small figures climbing forever
     const body = new THREE.CapsuleGeometry(0.11, 0.34, 4, 10).translate(0, 0.28, 0);
     const head = new THREE.SphereGeometry(0.11, 16, 12).translate(0, 0.62, 0);
-    const wm = new THREE.MeshStandardMaterial({ color: 0x0c0f22, emissive: new THREE.Color(PAL.blue), emissiveIntensity: 1.4, roughness: 0.4 });
+    const wm = new THREE.MeshStandardMaterial({ color: 0x121536, emissive: new THREE.Color(PAL.blue), emissiveIntensity: 1.4, roughness: 0.4 });
     this.walkers = [0, 11, 22].map((offset) => {
       const g = new THREE.Group(); g.add(new THREE.Mesh(body, wm), new THREE.Mesh(head, wm));
       g.children.forEach((mm) => (mm.castShadow = true));
@@ -314,13 +291,13 @@ export class World {
       if (iz < LAT.z[1]) { const mm = n.clone().add(V(0, 0, CELL / 2)); if (!inside(mm, 2)) beams.push([mm, 2]); }
     }
     this.beamU = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() } };   // kept for the tick; the frame itself is calm
-    const frameM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x1b2038, roughness: 0.6, metalness: 0.35, emissive: 0x0a0d22, emissiveIntensity: 1 }), beams.length);
+    const frameM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x222862, roughness: 0.6, metalness: 0.35, emissive: 0x121536, emissiveIntensity: 1 }), beams.length);
     const d = new THREE.Object3D();
     beams.forEach(([mm, axis], i) => { d.position.copy(mm); d.scale.set(axis === 0 ? CELL : w, axis === 1 ? CELL : w, axis === 2 ? CELL : w); d.updateMatrix(); frameM.setMatrixAt(i, d.matrix); });
     this.scene.add(frameM);
 
     /* the walls: long parallel slats running into the distance, like shelves stretched through time */
-    const zA = LAT.z[0] * CELL, zB = LAT.z[1] * CELL, PER = this.small ? 3 : 5, slats = [];
+    const zA = LAT.z[0] * CELL, zB = LAT.z[1] * CELL, PER = this.small ? 2 : 4, slats = [];
     const addRun = (x, y, sx, sy) => {
       // split around the void so nothing runs through the stair
       slats.push([x, y, sx, sy, zA, -VOID_R - 6]);
@@ -329,7 +306,7 @@ export class World {
       addRun(ix * CELL, iy * CELL + ((k + 0.5) * CELL) / PER, 0.05, 0.11);           // ribs on the side walls
     for (let iy = LAT.y[0]; iy <= LAT.y[1]; iy++) for (let ix = LAT.x[0]; ix < LAT.x[1]; ix++) for (let k = 0; k < PER; k++)
       addRun(ix * CELL + ((k + 0.5) * CELL) / PER, iy * CELL, 0.11, 0.05);           // and on the floors and ceilings
-    const slatM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x2a3156, roughness: 0.5, metalness: 0.25, emissive: 0x0c1030, emissiveIntensity: 1 }), slats.length);
+    const slatM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x2b306a, roughness: 0.5, metalness: 0.25, emissive: 0x121536, emissiveIntensity: 1 }), slats.length);
     slats.forEach(([x, y, sx, sy, a, b], i) => { d.position.set(x, y, (a + b) / 2); d.scale.set(sx, sy, Math.abs(b - a)); d.updateMatrix(); slatM.setMatrixAt(i, d.matrix); });
     this.scene.add(slatM);
 
@@ -348,7 +325,7 @@ export class World {
         void main(){ vSeed=seed; vec4 w=modelMatrix*vec4(position,1.); vZ=w.z; vec4 mv=viewMatrix*w; vDepth=-mv.z; gl_Position=projectionMatrix*mv; }`,
       fragmentShader: `uniform float uTime; uniform float uFog; varying float vSeed; varying float vZ; varying float vDepth;
         void main(){ float shimmer=0.5+0.5*sin(vZ*0.05 - uTime*0.6 + vSeed*20.0);
-          vec3 col=mix(vec3(0.62,0.68,1.0), vec3(0.78,0.7,1.0), vSeed);
+          vec3 col=mix(vec3(0.58,0.66,1.0), vec3(0.7,0.72,1.0), vSeed);
           float a=(0.10+0.16*shimmer);
           float keep=exp(-uFog*uFog*vDepth*vDepth);
           gl_FragColor=vec4(col*a*keep, a*keep); }`
@@ -356,7 +333,7 @@ export class World {
     this.scene.add(new THREE.LineSegments(g, this.strandMat));
 
     /* dust, one soft colour */
-    const n = this.small ? 500 : 1400, p = new Float32Array(n * 3), s = new Float32Array(n);
+    const n = this.small ? 300 : 700, p = new Float32Array(n * 3), s = new Float32Array(n);
     for (let k = 0; k < n; k++) { p.set([(Math.random() - 0.5) * 70, (Math.random() - 0.5) * 60, 30 - Math.random() * 340], k * 3); s[k] = 0.5 + Math.random(); }
     const dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.BufferAttribute(p, 3)); dg.setAttribute("aS", new THREE.BufferAttribute(s, 1));
     this.dust = new THREE.ShaderMaterial({
@@ -365,7 +342,7 @@ export class World {
       vertexShader: `attribute float aS; uniform float uTime; uniform float uPx; varying float vA;
         void main(){ vec3 p=position; p.y+=sin(uTime*0.15*aS+p.x)*1.0; p.x+=cos(uTime*0.1*aS+p.z)*0.7; vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv;
         gl_PointSize=min(aS*uPx*20.0/-mv.z, 4.0*uPx); vA=clamp(1.0-(-mv.z)/60.0,0.0,1.0)*smoothstep(2.0,7.0,-mv.z); }`,
-      fragmentShader: `varying float vA; void main(){ float d=length(gl_PointCoord-0.5); float a=smoothstep(0.5,0.0,d)*vA*0.45; gl_FragColor=vec4(vec3(0.8,0.82,1.0)*a,a); }`
+      fragmentShader: `varying float vA; void main(){ float d=length(gl_PointCoord-0.5); float a=smoothstep(0.5,0.0,d)*vA*0.45; gl_FragColor=vec4(vec3(0.78,0.82,1.0)*a,a); }`
     });
     this.scene.add(new THREE.Points(dg, this.dust));
   }
@@ -398,7 +375,7 @@ export class World {
           vec2 tuv=vec2((col4+vUv.x)/4.0, ((3.0-row)+vUv.y)/4.0);
           vec3 img=texture2D(uAtlas,tuv).rgb;
           float l=dot(img,vec3(0.3,0.59,0.11));
-          vec3 col=mix(img, vec3(l)*vec3(0.72,0.78,1.15), 0.5)*0.62;                  // a memory: cooled, dimmed
+          vec3 col=mix(img, vec3(l)*vec3(0.72,0.8,1.12), 0.5)*0.62;                  // a memory: cooled, dimmed
           float e=smoothstep(0.0,0.07,vUv.x)*smoothstep(0.0,0.07,1.0-vUv.x)*smoothstep(0.0,0.09,vUv.y)*smoothstep(0.0,0.09,1.0-vUv.y);
           float life=0.72+0.28*sin(uTime*0.35+vSeed*30.0);
           float keep=exp(-uFog*uFog*vDepth*vDepth);
@@ -414,7 +391,6 @@ export class World {
 
   /* 16 tiles in one texture: your photos if MOMENTS has any, otherwise the event artwork */
   async _bakeMoments() {
-    if (!this.roomMat) return;                                      // horizon theme has no rooms to fill
     const TW = 512, TH = 384, c = document.createElement("canvas"); c.width = TW * 4; c.height = TH * 4;
     const x = c.getContext("2d");
     const load = (src) => new Promise((res) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
@@ -434,14 +410,14 @@ export class World {
         x.drawImage(im, ox + (TW - w) / 2, oy + (TH - h) / 2, w, h);
       } else {
         const e = EVENTS[k % EVENTS.length], im = arts[k % EVENTS.length];
-        x.fillStyle = "#e8e9ff"; x.fillRect(ox, oy, TW, TH);
+        x.fillStyle = "#ECEEFB"; x.fillRect(ox, oy, TW, TH);
         if (im) x.drawImage(im, ox + 40, oy + 22, 300, 270);
-        x.fillStyle = "#0b0d1c"; x.textBaseline = "top";
-        x.font = "500 15px 'DM Mono', monospace"; x.fillText(`Nº ${e.no}`, ox + 360, oy + 40);
-        x.font = "400 40px 'Instrument Serif', serif";
+        x.fillStyle = "#090B1A"; x.textBaseline = "top";
+        x.font = "500 15px 'Manrope', sans-serif"; x.fillText(`Fig. ${e.no}`, ox + 360, oy + 40);
+        x.font = "600 40px 'Manrope', sans-serif";
         (e.short || e.title).split(" ").reduce((lines, w) => { const l = lines[lines.length - 1]; if ((l + " " + w).length > 11 && l) lines.push(w); else lines[lines.length - 1] = (l ? l + " " : "") + w; return lines; }, [""])
           .slice(0, 4).forEach((line, li) => x.fillText(line, ox + 360, oy + 80 + li * 42));
-        x.fillStyle = "#6a4dff"; x.font = "500 13px 'DM Mono', monospace"; x.fillText(e.pdx.toUpperCase(), ox + 40, oy + TH - 46);
+        x.fillStyle = "#5B4BDB"; x.font = "500 13px 'Manrope', sans-serif"; x.fillText(e.pdx, ox + 40, oy + TH - 46);
       }
     }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -450,7 +426,7 @@ export class World {
 
   /* the light tunnel: bright strands along the corridor walls, light flowing down them toward you */
   _tunnel() {
-    const pos = [], seed = [], zA = LAT.z[0] * CELL, zB = -VOID_R - 6, per = this.small ? 20 : 52;
+    const pos = [], seed = [], zA = LAT.z[0] * CELL, zB = -VOID_R - 6, per = this.small ? 12 : 30;
     const wallsX = [-CELL, 0, CELL, 2 * CELL], wallsY = [-CELL, 0, CELL, 2 * CELL];
     for (const x of wallsX) for (let k = 0; k < per; k++) { const y = -CELL + Math.random() * 3 * CELL; pos.push(x, y, zA, x, y, zB); const sd = Math.random(); seed.push(sd, sd); }
     for (const y of wallsY) for (let k = 0; k < per; k++) { const x = -CELL + Math.random() * 3 * CELL; pos.push(x, y, zA, x, y, zB); const sd = Math.random(); seed.push(sd, sd); }
@@ -465,7 +441,7 @@ export class World {
         void main(){
           float flow=fract(vZ*0.012 + uTime*(0.10+vSeed*0.12) + vSeed*9.0);
           float streak=pow(flow,10.0)*1.8 + pow(fract(vZ*0.004 + uTime*0.05 + vSeed*3.0),24.0)*1.2;
-          vec3 cyan=vec3(0.45,0.95,1.0), blue=vec3(0.38,0.55,1.0), vio=vec3(0.6,0.5,1.0);
+          vec3 cyan=vec3(0.66,0.70,1.0), blue=vec3(0.36,0.46,0.95), vio=vec3(0.40,0.34,0.90);
           vec3 col=vSeed<0.5?mix(cyan,blue,vSeed*2.0):mix(blue,vio,(vSeed-0.5)*2.0);
           float a=(0.32+streak*1.4)*(0.55+0.45*vSeed)*exp(-uFog*uFog*vDepth*vDepth*0.6);
           gl_FragColor=vec4(col*a,a); }`
@@ -488,7 +464,7 @@ export class World {
           float breathe=0.8+0.2*sin(uTime*0.35+vSeed*6.28);
           float near=smoothstep(1.5,7.0,vDepth);                                // don't flood the lens when you pass through one
           float a=core*along*motes*breathe*near*0.085*uGain*exp(-uFog*uFog*vDepth*vDepth*0.5);
-          vec3 col=mix(vec3(0.55,0.75,1.0),vec3(0.7,0.62,1.0),vSeed);
+          vec3 col=mix(vec3(0.62,0.68,1.0),vec3(0.40,0.50,0.95),vSeed);
           gl_FragColor=vec4(col*a,a); }`
     });
     const beamGeo = new THREE.CylinderGeometry(0.7, 4.2, 1, 28, 1, true);
@@ -515,7 +491,7 @@ export class World {
     this.astroU = { uDrag: { value: new THREE.Vector3() }, uTime: { value: 0 } };
     this.astroMats = [];
     // a reflection probe that travels with him: the tesseract, the paintings and the stair show up on the suit and visor
-    if (!this.small) {
+    if (false) {   // reflection probe removed: it re-rendered the whole scene six times every few frames, which showed up as periodic stutter
       this.cubeRT = new THREE.WebGLCubeRenderTarget(96, { type: THREE.HalfFloatType });
       this.cubeCam = new THREE.CubeCamera(0.4, 220, this.cubeRT);
       this.scene.add(this.cubeCam);
@@ -529,7 +505,7 @@ export class World {
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPx: { value: this.dpr } },
         vertexShader: `attribute float aLife; uniform float uPx; varying float vL;
           void main(){ vL=aLife; vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; gl_PointSize=(aLife>0.0? (1.0-aLife)*46.0+10.0 : 0.0)*uPx/-mv.z; }`,
-        fragmentShader: `varying float vL; void main(){ if(vL<=0.0) discard; float d=length(gl_PointCoord-0.5); float a=smoothstep(0.5,0.0,d)*vL*vL*0.16; gl_FragColor=vec4(vec3(0.8,0.9,1.0)*a,a); }`
+        fragmentShader: `varying float vL; void main(){ if(vL<=0.0) discard; float d=length(gl_PointCoord-0.5); float a=smoothstep(0.5,0.0,d)*vL*vL*0.16; gl_FragColor=vec4(vec3(0.85,0.9,1.0)*a,a); }`
       });
       const pts = new THREE.Points(g, m); pts.frustumCulled = false; this.scene.add(pts);
       this.thr = { pos, life, vel: Array.from({ length: TN }, () => new THREE.Vector3()), g, i: 0, cool: 0 };
@@ -544,7 +520,7 @@ export class World {
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3)); g.setIndex(idx);
-      const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xc9cde8, roughness: 0.55, metalness: 0.2, emissive: 0x2a3a7a, emissiveIntensity: 0.35 }));
+      const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xd8dcee, roughness: 0.55, metalness: 0.2, emissive: 0x3a3a9a, emissiveIntensity: 0.35 }));
       mesh.frustumCulled = false; mesh.visible = false; this.scene.add(mesh);
       this.tether = { P, R, mesh, g, pts: Array.from({ length: P }, () => new THREE.Vector3()), prev: Array.from({ length: P }, () => new THREE.Vector3()), seeded: false };
     }
@@ -552,13 +528,13 @@ export class World {
     {
       const astro = (this.astroRig = createAstronaut({ accent: PAL.violet, glow: PAL.cyan }));
       this.astroMats = astro.mats;
-      astro.mats.forEach((m) => (m.envMapIntensity = 0.8));
+      astro.mats.forEach((m) => (m.envMapIntensity = 0.3));
       const holder = new THREE.Group();
       holder.add(astro.group);
       holder.scale.setScalar(0.82);
-      const rim = new THREE.PointLight(0x8fd8ff, 3.2, 8, 1.6); rim.position.set(-1.4, 1.4, -1.2); holder.add(rim);
-      const key = new THREE.PointLight(0xd8dcff, 1.2, 7, 1.8); key.position.set(1.2, 0.6, 1.6); holder.add(key);
-      const back = new THREE.PointLight(0xbfc8ff, 1.6, 6, 1.8); back.position.set(0.4, 0.5, -2.2); holder.add(back);   // the pack faces the camera: light it
+      const rim = new THREE.PointLight(0xa8b2ff, 2.2, 8, 1.6); rim.position.set(-1.4, 1.4, -1.2); holder.add(rim);
+      const key = new THREE.PointLight(0xeef0fb, 0.7, 7, 1.8); key.position.set(1.2, 0.6, 1.6); holder.add(key);
+      const back = new THREE.PointLight(0xcdd3ff, 1.6, 6, 1.8); back.position.set(0.4, 0.5, -2.2); holder.add(back);   // the pack faces the camera: light it
       this.scene.add(holder);
       this.astro = holder;
     }
@@ -568,7 +544,7 @@ export class World {
     const K = [
       [0, 12, 2.5, -1.5],               // the stair: lower right, the stair stays the subject
       [STOP.trick, 10, 3.0, -1.6],
-      this.space ? [STOP.descent, 7.5, 1.9, -1.2] : [STOP.descent, 6.5, 0.4, -0.8],   // tunnel: dead centre, like the film — in space, off to the side so the hole stays in view
+      [STOP.descent, 6.5, 0.4, -0.8],   // the tunnel: dead centre
       [STOP.ex0, 7.5, -1.2, -1.6],      // the rooms: low left, the painting stays clear
       [STOP.bottom, 7, 0.2, -0.9],
       [STOP.top, 9, 2.4, -1.6]
@@ -583,7 +559,7 @@ export class World {
       const P = [
         [0, 15, 0.58, -0.45],             // below the stair, right of the hint text
         [STOP.trick, 13, 0.55, -0.45],
-        this.space ? [STOP.descent, 9.5, 0.5, 0.42] : [STOP.descent, 8.5, 0.15, 0.3],   // above "11 rooms…"
+        [STOP.descent, 8.5, 0.15, 0.3],   // above "11 rooms…"
         [STOP.ex0, 10, 0.74, 0.16],       // right edge, beside the painting, above the room panel
         [STOP.bottom, 9, 0.2, 0.62],      // over the big numbers' top margin
         [STOP.top, 10, 0.45, -0.5]        // under the closing call to action
@@ -651,7 +627,6 @@ export class World {
         T.vel[i].copy(dir).multiplyScalar(2.4 + Math.random() * 1.6).add(V((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6)).add(ap.camV.clone().multiplyScalar(0.9));
         T.life[i] = 1;
       }
-      sound.puff?.();
     }
     for (let i = 0; i < T.life.length; i++) {
       if (T.life[i] <= 0) continue;
@@ -666,9 +641,7 @@ export class World {
     // refresh the reflection probe every few frames
     if (this.cubeCam && show && A.visible && (this._cubeN = (this._cubeN || 0) + 1) % 10 === 0) {
       if (!this._cubeBound) { this.astroMats.forEach((m) => { m.envMap = this.cubeRT.texture; m.envMapIntensity = 1.0; m.needsUpdate = true; }); this._cubeBound = true; }
-      if (this.space) this.space.sky.visible = false;                 // the trace is screen-space; it has no meaning on a cube face
       A.visible = false; this.cubeCam.position.copy(A.position); this.cubeCam.update(this.renderer, this.scene); A.visible = true;
-      if (this.space) this.space.sky.visible = true;
     }
   }
 
@@ -716,10 +689,10 @@ export class World {
   _cells() {
     this.cells = []; this.pickables = [];
     const frameGeo = new RoundedBoxGeometry(4.3, 5.3, 0.22, 2, 0.04);
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x0d1024, roughness: 0.35, metalness: 0.7 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x121536, roughness: 0.35, metalness: 0.7 });
     const threadMat = new THREE.LineBasicMaterial({ color: new THREE.Color(PAL.blue), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending });
     const haloTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
-      const g = x.createRadialGradient(128, 128, 10, 128, 128, 128); g.addColorStop(0, "rgba(124,92,255,0.65)"); g.addColorStop(0.5, "rgba(77,120,255,0.2)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      const g = x.createRadialGradient(128, 128, 10, 128, 128, 128); g.addColorStop(0, "rgba(168,178,255,0.6)"); g.addColorStop(0.5, "rgba(91,75,219,0.22)"); g.addColorStop(1, "rgba(0,0,0,0)");
       x.fillStyle = g; x.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
     EVENTS.forEach((e, i) => {
       const c = cellAt(i);
@@ -728,11 +701,11 @@ export class World {
       const halo = new THREE.Mesh(new THREE.PlaneGeometry(11, 12), new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 }));
       halo.position.z = -0.4; g.add(halo);
       const board = new THREE.Mesh(frameGeo, frameMat); g.add(board);
-      const picMat = new THREE.MeshBasicMaterial({ color: 0xb4b8d6 });          // unlit: reads evenly, never glares
+      const picMat = new THREE.MeshBasicMaterial({ color: 0xb3bbe0 });          // unlit: reads evenly, never glares
       const pic = new THREE.Mesh(new THREE.PlaneGeometry(3.84, 4.8), picMat); pic.position.z = 0.115; pic.userData.i = i; g.add(pic);
       // echoes: the same painting, again and again, falling away into the lattice
       const echoes = [1, 2, 3, 4].map((k) => {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(3.84, 4.8), new THREE.MeshBasicMaterial({ color: 0x9aa3e0, transparent: true, opacity: 0.32 / k, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(3.84, 4.8), new THREE.MeshBasicMaterial({ color: 0x8f9cf5, transparent: true, opacity: 0.32 / k, depthWrite: false, blending: THREE.AdditiveBlending }));
         m.position.z = -k * 3.2; m.scale.setScalar(1 - k * 0.04); g.add(m); return m;
       });
       // threads up to the lattice beam above
@@ -751,11 +724,8 @@ export class World {
     push(C0.clone().applyAxisAngle(V(0, 1, 0), 0.6).multiplyScalar(0.85).add(V(0, -6, 0)), V(0, -0.5, 0));
     push(C0.clone().applyAxisAngle(V(0, 1, 0), 1.6).setY(0).setLength(38).setY(7), V(0, -1.5, 0), STOP.trick);
     push(V(16, 2, -16), V(6, 6, -30));
+    push(V(CELL / 2, CELL / 2 + 1, -14), V(CELL / 2, CELL / 2 - 1, -60), STOP.descent);
     let prev = V(CELL / 2, CELL / 2 + 1, -14);
-    if (HORIZON) {   // face the hole, skim in over the disk, and cross the horizon — the rooms are on the other side
-      push(V(6, 10, -14), HOLE.clone().add(this.small ? V(0, -16, 0) : V(-36, 16, 0)), STOP.descent);
-      prev = V(6, 10, -14);
-    } else push(V(CELL / 2, CELL / 2 + 1, -14), V(CELL / 2, CELL / 2 - 1, -60), STOP.descent);
     for (let i = 0; i < N; i++) {
       const c = cellAt(i), fp = this.focusPose(i, 1);
       // swoop between cells: a waypoint thrown off to the side, looking ahead into the next cell
@@ -764,11 +734,7 @@ export class World {
       prev = fp.p;
     }
     const last = cellAt(N - 1);
-    if (HORIZON) {   // the far end: the singularity, then through it — and out where you began
-      const end = this.space.end;
-      push(HOLE.clone().addScaledVector(AXIS, HELIX0 + (N - 1) * PITCH + 34), end.clone().add(this.small ? V(0, 30, 0) : V(-36, 4, 0)), STOP.bottom);
-      push(end.clone(), end.clone().addScaledVector(AXIS, 40));
-    } else push(last.clone().add(V(0, 2, -16)), last.clone().add(V(0, -26, -90)), STOP.bottom);
+    push(last.clone().add(V(0, 2, -16)), last.clone().add(V(0, -26, -90)), STOP.bottom);
     push(V(18, -10, 30), V(0, 0, 0));
     push(V(0.6, -17, 1.2), V(0, 8, 0.4), STOP.top);
     this.posCurve = new THREE.CatmullRomCurve3(keys.map((k) => k.p), false, "centripetal");
@@ -779,7 +745,7 @@ export class World {
   }
   /** Hang in front of cell i, having come from the previous one. side=+1 puts the cell right of centre. */
   focusPose(i, side = 1, wide = this.small) {
-    const c = cellAt(i), from = i ? cellAt(i - 1) : HORIZON ? HOLE.clone() : V(CELL / 2, CELL / 2, 0);
+    const c = cellAt(i), from = i ? cellAt(i - 1) : V(CELL / 2, CELL / 2, 0);
     const dir = c.clone().sub(from).normalize();
     const p = c.clone().addScaledVector(dir, wide && this.small ? -17 : -11.5).add(V(0, 0.8, 0));
     const fwd = c.clone().sub(p).normalize(), right = new THREE.Vector3().crossVectors(fwd, V(0, 1, 0)).normalize();
@@ -794,8 +760,8 @@ export class World {
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
     };
     this.heroWord.material.map = tex(2400, 750, (x, w, h) => {
-      x.fillStyle = "#dfe3ff"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "400 640px 'Instrument Serif', serif";
-      try { x.letterSpacing = "-24px"; } catch (_) { /* older canvas */ }
+      x.fillStyle = "#E4E8F8"; x.textAlign = "center"; x.textBaseline = "middle"; let hs = 420; do { x.font = `800 ${hs}px 'Syne', sans-serif`; hs -= 10; } while (x.measureText(FEST.theme).width > 2200 && hs > 100);
+      try { x.letterSpacing = "-14px"; } catch (_) { /* older canvas */ }
       x.fillText(FEST.theme, w / 2, h / 2 + 30);
     });
     this.heroWord.material.needsUpdate = true;
@@ -804,24 +770,24 @@ export class World {
       const img = new Image(); img.src = artAsImageSrc(e.art); await img.decode();
       const c = document.createElement("canvas"); c.width = 768; c.height = 960;
       const x = c.getContext("2d");
-      x.fillStyle = "#e8e9ff"; x.fillRect(0, 0, 768, 960);
-      x.strokeStyle = "#0b0d1c"; x.lineWidth = 2; x.strokeRect(28, 28, 712, 904);
+      x.fillStyle = "#ECEEFB"; x.fillRect(0, 0, 768, 960);
+      x.strokeStyle = "#090B1A"; x.lineWidth = 2; x.strokeRect(28, 28, 712, 904);
       x.lineWidth = 1; x.globalAlpha = 0.35; x.strokeRect(40, 40, 688, 880); x.globalAlpha = 1;
-      x.fillStyle = "#0b0d1c"; x.font = "500 22px 'DM Mono', monospace"; x.textBaseline = "top"; x.fillText(`Nº ${e.no}`, 64, 66);
-      x.fillStyle = "#6a4dff"; x.textAlign = "right"; x.fillText(e.pdx.toUpperCase(), 704, 66); x.textAlign = "left";
+      x.fillStyle = "#090B1A"; x.font = "500 22px 'Manrope', sans-serif"; x.textBaseline = "top"; x.fillText(`Fig. ${e.no}`, 64, 66);
+      x.fillStyle = "#5B4BDB"; x.textAlign = "right"; x.fillText(e.pdx, 704, 66); x.textAlign = "left";
       x.drawImage(img, 84, 120, 600, 540);
-      x.fillStyle = "#0b0d1c"; x.fillRect(64, 690, 640, 1.5);
+      x.fillStyle = "#090B1A"; x.fillRect(64, 690, 640, 1.5);
       let size = 92; const title = e.short || e.title;
-      do { x.font = `400 ${size}px 'Instrument Serif', serif`; size -= 4; } while (x.measureText(title).width > 640 && size > 40);
+      do { x.font = `700 ${size}px 'Syne', sans-serif`; size -= 4; } while (x.measureText(title).width > 640 && size > 40);
       x.fillText(title, 62, 712);
-      x.font = "500 20px 'DM Mono', monospace"; x.globalAlpha = 0.7;
-      x.fillText(`${e.category.toUpperCase()}  ·  DAY ${String(e.slots[0].day).padStart(2, "0")}  ·  ${dayLabel(e.slots[0].day).toUpperCase()}`, 64, 828);
-      x.fillText(`${FEST.name.toUpperCase()} ’${FEST.edition.slice(2)}  ·  ${HORIZON ? "THE HORIZON" : "THE TESSERACT"}`, 64, 868); x.globalAlpha = 1;
+      x.font = "500 20px 'Manrope', sans-serif"; x.globalAlpha = 0.7;
+      x.fillText(`${e.category}  ·  Day ${e.slots[0].day}  ·  ${dayLabel(e.slots[0].day)}`, 64, 828);
+      x.fillText(`${FEST.name} ’${FEST.edition.slice(2)}  ·  ${FEST.theme}`, 64, 868); x.globalAlpha = 1;
       // print finish: fine paper grain and a soft vignette
       const grain = x.getImageData(0, 0, 768, 960), gd = grain.data;
       for (let k = 0; k < gd.length; k += 4) { const n = (Math.random() - 0.5) * 14; gd[k] += n; gd[k + 1] += n; gd[k + 2] += n; }
       x.putImageData(grain, 0, 0);
-      const vg = x.createRadialGradient(384, 470, 260, 384, 480, 620); vg.addColorStop(0, "rgba(11,13,28,0)"); vg.addColorStop(1, "rgba(11,13,28,0.16)");
+      const vg = x.createRadialGradient(384, 470, 260, 384, 480, 620); vg.addColorStop(0, "rgba(31,10,61,0)"); vg.addColorStop(1, "rgba(31,10,61,0.16)");
       x.fillStyle = vg; x.fillRect(0, 0, 768, 960);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
       const cell = this.cells[i];
@@ -846,6 +812,7 @@ export class World {
     gsap.fromTo(this, { kick: 1 }, { kick: 0, duration, ease: "power2.out" });
   }
   assemble({ delay = 0.6, rewind = false } = {}) {
+    this.assembled = true;
     if (rewind && !this.reduce && this.mode.type === "journey") return this.rewind();
     gsap.to(this, { intro: 1, duration: this.reduce ? 0 : 3.6, ease: "expo.inOut" });
     gsap.fromTo(this, { broken: 1 }, { broken: 0, duration: this.reduce ? 0 : 2.8, delay: this.reduce ? 0 : delay, ease: "expo.inOut" });
@@ -925,6 +892,7 @@ export class World {
 
   /* ═════════════ frame ═════════════ */
   tick() {
+    if (!this.active) return;
     if (this.paused) return;
     const t = this.clock.getElapsedTime();
     const cam = this.camera, m = this.mouse;
@@ -967,29 +935,16 @@ export class World {
     }
     if (this.blend < 1 && this.from) fov = this.from.fov + (fov - this.from.fov) * smooth(this.blend) + Math.sin(Math.PI * this.blend) * 14; // lens punches wide mid-flight
     if (Math.abs(fov - cam.fov) > 0.001) { cam.fov = fov; cam.updateProjectionMatrix(); }
-    this.scene.fog.density = this.space ? fog * 0.3 : fog;          // space is clear; the lattice is hazy
+    this.scene.fog.density = fog;
     {
       const deep = clamp(-cam.position.z / 260);
-      this._fogA ||= new THREE.Color(PAL.void); this._fogB ||= new THREE.Color(0x0a0b20); this._fogC ||= new THREE.Color(0x0e0c26);
+      this._fogA ||= new THREE.Color(PAL.void); this._fogB ||= new THREE.Color(0x090a18); this._fogC ||= new THREE.Color(0x070812);
       const col = this._fogA.clone().lerp(this._fogB, smooth(clamp(deep * 2))).lerp(this._fogC, smooth(clamp(deep * 2 - 1)));
       this.scene.fog.color.copy(col); this.scene.background.copy(col);
     }
-    if (!this.space) {
-      this.beamU.uTime.value = t; this.beamU.uCam.value.copy(cam.position);
-      this.roomMat.uniforms.uTime.value = t; this.roomMat.uniforms.uFog.value = fog * 0.75;
-      this.strandMat.uniforms.uFog.value = fog * 0.8;
-    } else {
-      // how far you have fallen, 0…1: by route progress on the journey, by position elsewhere (a painting's own page, the gallery)
-      const journey = this.mode.type === "journey";
-      const fall = journey ? Math.max(0, (this.sCur - (STOP.descent + 0.45)) / (STOP.bottom - STOP.descent - 0.45)) : -1;   // past 1 = the plunge
-      this.space.update(t, cam, heroW, this.renderer, fall, journey ? clamp((this.sCur - STOP.descent) / 0.6) : -1);
-      // at the very end the hole takes the last of the light, then the singularity gives it all back at once
-      this.finish.uniforms.uDark.value += (this.space.dark - this.finish.uniforms.uDark.value) * 0.2;
-      this.finish.uniforms.uWhite.value += (this.space.white - this.finish.uniforms.uWhite.value) * 0.25;
-      for (const c of this.cells) c.holder.visible = this.space.falling;   // the rooms are stops on the way down
-      // how much slower your clock runs than one far away — exact for where you are: 1/sqrt(1 − Rs/r)
-      this.info.dilation = !journey || this.sCur < 1.6 || this.sCur > STOP.bottom + 0.5 ? 0 : this.space.r > 1.0005 ? 1 / Math.sqrt(1 - 1 / this.space.r) : Infinity;
-    }
+    this.beamU.uTime.value = t; this.beamU.uCam.value.copy(cam.position);
+    this.roomMat.uniforms.uTime.value = t; this.roomMat.uniforms.uFog.value = fog * 0.75;
+    this.strandMat.uniforms.uFog.value = fog * 0.8;
     this.lantern.position.copy(cam.position).addScaledVector(fwd, 2);
     if (this.film) {
       const vis = this.mode.type === "journey" ? clamp(1 - this.sCur * 0.9) : this.mode.type === "ambient" && (this.mode.place === "orbit" || this.mode.place === "top") ? 0.55 : 0;
@@ -1010,7 +965,7 @@ export class World {
     this.heroWord.material.opacity = 0.9 * wordVis * this.wordIn;
     this.heroWord.lookAt(cam.position);
 
-    if (!this.space) { this.dust.uniforms.uTime.value = t; this.strandMat.uniforms.uTime.value = t; }
+    this.dust.uniforms.uTime.value = t; this.strandMat.uniforms.uTime.value = t;
     this.finish.uniforms.uTime.value = t;
 
     // you: the astronaut, physics-driven, just ahead of the camera
@@ -1018,10 +973,8 @@ export class World {
       // his frame is the camera's real one — including roll, or he hangs upside down when the shot rolls
       const q = cam.quaternion, cF = V(0, 0, -1).applyQuaternion(q), cR = V(1, 0, 0).applyQuaternion(q), cU = V(0, 1, 0).applyQuaternion(q);
       this._astroTick(t, dt, cam, cF, cR, cU); }
-    if (!this.space) {
-      this.tunnelMat.uniforms.uTime.value = t; this.tunnelMat.uniforms.uFog.value = fog;
-      this.beamMat.uniforms.uTime.value = t; this.beamMat.uniforms.uFog.value = fog;
-    }
+    this.tunnelMat.uniforms.uTime.value = t; this.tunnelMat.uniforms.uFog.value = fog;
+    this.beamMat.uniforms.uTime.value = t; this.beamMat.uniforms.uFog.value = fog;
     // hover on cells
     let hov = -1;
     const pickable = this.fine && ((this.mode.type === "journey" && this.sCur > STOP.ex0 - 0.6 && this.sCur < STOP.ex0 + N - 0.4) || (this.mode.type === "ambient" && this.mode.place === "gallery"));
@@ -1047,7 +1000,7 @@ export class World {
       const turning = c.face * (1 - c.face) * 4;
       c.thread.material.opacity = 0.35 + turning * 0.9 + c.hover * 0.3;
       c.g.scale.setScalar(1 + c.hover * 0.04);
-      c.halo.material.opacity = (0.35 + c.face * 0.35 + c.hover * 0.2) * (HORIZON ? 0.12 : 1);   // in space the hole behind it should stay black
+      c.halo.material.opacity = 0.35 + c.face * 0.35 + c.hover * 0.2;
       c.echoes.forEach((m, k) => (m.position.z = -(k + 1) * (2.4 + c.face * 1.6)));
     });
 
@@ -1069,35 +1022,18 @@ export class World {
       this._hG = (this._hG ?? 0) + (g - (this._hG ?? 0)) * 0.08;
       this.hyper?.update(hdt, 1 + Math.min(6, speed * 9), this._hG);
     }
-    {  // space bends in your cursor's wake: a short trail of lens points, each fading out
-      const tr = this.finish.uniforms.uTrail.value, n = this.mouse.ndc;
-      if (this.fine && !this.reduce && n.x < 5) {
-        const u = (n.x + 1) / 2, v = (n.y + 1) / 2, sp = Math.hypot(u - (this._tu ?? u), v - (this._tv ?? v));
-        if (sp > 0.006) { const h = tr.pop(); h.set(u, v, Math.min(1, sp * 16)); tr.unshift(h); this._tu = u; this._tv = v; }
-      }
-      for (const pnt of tr) pnt.z *= 0.95;
-      if (this.space && this.fine && !this.reduce && n.x < 5) {            // the pocket black hole follows the pointer, with a little weight
-        const h = this.finish.uniforms.uHole.value;
-        h.x += ((n.x + 1) / 2 - h.x) * 0.3; h.y += ((n.y + 1) / 2 - h.y) * 0.3; h.z += (15 - h.z) * 0.08;
-      }
-    }
-
     if (this.bokeh) {
       const fd = this.mode.type === "journey" && this.astro?.visible ? cam.position.distanceTo(this.astro.position) : this.mode.type === "focus" ? 11.5 : 30;
       const u = this.bokeh.uniforms; u.focus.value += (fd - u.focus.value) * 0.1;
       u.aperture.value = this.mode.type === "journey" && this.sCur < 1 ? 0.00008 : 0.00022;   // keep the stair crisp
     }
-    if (this.mode.type === "journey") {
-      const idx = Math.round(this.sCur - STOP.ex0);
-      if (idx >= 0 && idx < N && idx !== this._passIdx && Math.abs(this.sCur - (STOP.ex0 + idx)) < 0.45) { if (this._passIdx !== undefined) sound.whoosh?.(idx % 2 ? -0.7 : 0.7); this._passIdx = idx; }
-    }
     {  // keep it smooth on any machine: if frames run long for a couple of seconds, render fewer pixels (never the other way, so it cannot flicker)
       const now = performance.now(), dtG = now - (this._gLast ?? now); this._gLast = now; this._gStart ??= now;
-      if (dtG < 120 && !document.hidden && now - this._gStart > 7000) {
+      if (dtG < 120 && !document.hidden && now - this._gStart > 4000) {
         this._ft = (this._ft ?? 16) * 0.94 + dtG * 0.06; this._gAcc = (this._gAcc ?? 0) + dtG;
-        if (this._gAcc > 2200) {
+        if (this._gAcc > 1200) {
           this._gAcc = 0;
-          if (this._ft > 23 && (this.q ?? 3) > 0) {
+          if (this._ft > 19 && (this.q ?? 3) > 0) {
             this.q = (this.q ?? 3) - 1;
             const pr = this.dpr * [0.5, 0.64, 0.8, 1][this.q];
             this.renderer.setPixelRatio(pr); this.composer.setPixelRatio(pr); this.composer.setSize(innerWidth, innerHeight);
@@ -1107,6 +1043,7 @@ export class World {
         }
       }
     }
+    this.renderer.shadowMap.autoUpdate = this.mode.type !== "journey" || this.sCur < 1.4;
     this.composer.render();
   }
 }

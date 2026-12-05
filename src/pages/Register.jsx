@@ -74,8 +74,8 @@ export default function Register() {
   if (done) return (
     <div className="page register">
       <div className="reg reg--done" ref={panel} data-ui>
-        <p className="mono eyebrow step-in">You’re in. Probably.</p>
-        <h1 className="page-title step-in">See you at the <em className="acc-i">bottom.</em></h1>
+        <p className="mono eyebrow step-in">Your pass</p>
+        <h1 className="page-title step-in">Your pass is ready</h1>
         <div className="pass step-in" aria-label="Your pass">
           <div className="pass__l">
             <span className="pass__mark" aria-hidden="true"><i /><i /><i /></span>
@@ -90,7 +90,7 @@ export default function Register() {
           </div>
         </div>
         <p className="reg__preview mono step-in">Preview build — this form doesn’t send anything yet. When registration opens, it will.</p>
-        <div className="reg__nav step-in"><TLink to="/events" className="btn btn--ghost mono">Back to the exhibits</TLink><button className="btn btn--solid mono" onClick={() => { setDone(null); setStep(0); setF(blank); }}>Register someone else</button></div>
+        <div className="reg__nav step-in"><TLink to="/events" className="btn btn--ghost mono">Back to events</TLink><button className="btn btn--solid mono" onClick={() => { setDone(null); setStep(0); setF(blank); }}>Register someone else</button></div>
       </div>
     </div>
   );
@@ -99,7 +99,7 @@ export default function Register() {
     <div className="page register">
       <header className="page-head page-head--tight">
         <p className="mono eyebrow">Registration · {FEST.name} ’{FEST.edition.slice(2)}</p>
-        <h1 className="page-title">One form.<br /><em className="acc-i">Every room.</em></h1>
+        <h1 className="page-title">Register for events</h1>
       </header>
 
       <div className="reg" ref={panel} data-ui>
@@ -116,8 +116,8 @@ export default function Register() {
 
         {step === 0 && (
           <fieldset className="reg__body">
-            <legend className="step-in">Which rooms are you walking into?</legend>
-            <p className="reg__hint step-in">Pick as many as you like — just watch for clashes on the same day.</p>
+            <legend className="step-in">Choose your events</legend>
+            <p className="reg__hint step-in">Pick as many as you like. Check the schedule for clashes on the same day.</p>
             {[1, 2, 3].map((d) => (
               <div key={d} className="pick-day step-in">
                 <p className="mono">Day {pad2(d)} · {dayLabel(d)}</p>
@@ -153,7 +153,7 @@ export default function Register() {
 
         {step === 1 && (
           <fieldset className="reg__body grid2">
-            <legend className="step-in">Tell us who’s coming.</legend>
+            <legend className="step-in">Your details</legend>
             <label className="field step-in"><span>Full name</span><input value={f.name} onChange={set("name")} autoComplete="name" />{err("name")}</label>
             <label className="field step-in"><span>Email</span><input type="email" value={f.email} onChange={set("email")} autoComplete="email" />{err("email")}</label>
             <label className="field step-in"><span>Mobile</span><input type="tel" inputMode="numeric" value={f.phone} onChange={set("phone")} autoComplete="tel" placeholder="98xxxxxxxx" />{err("phone")}</label>
@@ -165,7 +165,7 @@ export default function Register() {
 
         {step === 2 && (
           <fieldset className="reg__body">
-            <legend className="step-in">Bringing a crew?</legend>
+            <legend className="step-in">Your team</legend>
             <p className="reg__hint step-in">Only the team leader registers. Add up to {maxTeam - 1} teammate{maxTeam - 1 === 1 ? "" : "s"}, or skip this if you’re going solo.</p>
             <label className="field step-in"><span>Team name {f.members.length ? "" : "(optional)"}</span><input value={f.team} onChange={set("team")} placeholder="The Tortoises" />{err("team")}</label>
             {f.members.map((m, i) => (

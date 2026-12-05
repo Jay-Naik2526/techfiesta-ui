@@ -6,9 +6,9 @@ import Art from "../components/Art.jsx";
 
 const CLUBS = [...new Set(EVENTS.map((e) => e.by).filter((b) => b !== "Techfiesta"))];
 const RULES = [
-  ["It only works from one angle.", "The triangle on the front page is three straight beams. Stand anywhere else and it falls apart. Most good ideas look like that at first."],
-  ["Win by losing.", "Half of what you build this weekend won’t work. The half that does will be better because of it."],
-  ["The bottom is the top.", "Go far enough down the shaft and you end up looking at the sky. Every event here is a way down."]
+  ["It only works from one angle", "The triangle on the front page is three straight beams. Stand anywhere else and it falls apart. Most good ideas look like that at first."],
+  ["Win by losing", "Half of what you build this weekend won’t work. The half that does will be better because of it."],
+  ["The bottom is the top", "Go far enough down and you end up looking at the sky. Every event here is a way down."]
 ];
 
 export default function About() {
@@ -17,8 +17,8 @@ export default function About() {
     <div className="page about">
       <header className="page-head">
         <p className="mono eyebrow">About {FEST.name}</p>
-        <SplitTitle text={`It was ${FEST.formerly}. Now it is ${FEST.name}.`} className="page-title" accent={[FEST.name]} />
-        <p className="page-lead">Same people, same campus, a different word on the banner. This year the fest opens up to every NMIMS campus — and the theme is the oldest trick in the book.</p>
+        <SplitTitle text={`It was ${FEST.formerly}. Now it is ${FEST.name}.`} className="page-title" />
+        <p className="page-lead">The fest was called {FEST.formerly}. This year it is {FEST.name}, it is open to every NMIMS campus, and the theme is {FEST.theme}.</p>
       </header>
 
       <section className="slab" data-ui>
@@ -34,7 +34,7 @@ export default function About() {
         <div className="rules">
           {RULES.map(([h, p], i) => (
             <Reveal className="rule" key={h} delay={i * 0.08}>
-              <span className="mono">0{i + 1}</span>
+              <span className="mono">{i + 1}</span>
               <h3>{h}</h3>
               <p>{p}</p>
             </Reveal>
@@ -50,7 +50,7 @@ export default function About() {
           <p className="mono eyebrow">The team</p>
           <h2>The core team is announced with registration.</h2>
           <p>Want to help build the next one? <a className="link" href={`mailto:${FEST.email}?subject=Volunteering for ${FEST.name}`}>Write to us</a>.</p>
-          <TLink to="/events" className="btn btn--solid mono">See the exhibits <i>→</i></TLink>
+          <TLink to="/events" className="btn btn--solid mono">See the events <i>→</i></TLink>
         </Reveal>
       </section>
     </div>

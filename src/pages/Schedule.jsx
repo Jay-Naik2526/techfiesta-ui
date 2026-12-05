@@ -26,8 +26,8 @@ export default function Schedule() {
     <div className="page schedule">
       <header className="page-head">
         <p className="mono eyebrow">Schedule · {FEST.provisional ? "provisional" : "final"}</p>
-        <SplitTitle text="Three days. No spoilers." className="page-title" accent={["spoilers."]} />
-        <p className="page-lead">Every event, hour by hour. {FEST.provisional && "Timings are carried over from the last edition and will be confirmed with registration."}</p>
+        <SplitTitle text="Three days, hour by hour" className="page-title" />
+        <p className="page-lead">{FEST.provisional ? "Timings are carried over from the last edition and will be confirmed with registration." : "Every event, hour by hour."}</p>
       </header>
 
       <div className="sched" data-ui>
