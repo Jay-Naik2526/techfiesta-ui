@@ -33,4 +33,4 @@ export function avatarFor(user) {
   return sanitize({ mode: "custom", portrait: hash % 6, hair: parts.hair[1 + hash % 45], skinColor: parts.skinColor[hash % 7] });
 }
 
-export const portraitUrl = (index) => `/avatars/portrait-${index}.png`;
+export const portraitUrl = (index, small = false) => `/avatars/portrait-${index}${small ? "-s" : ""}.webp`;

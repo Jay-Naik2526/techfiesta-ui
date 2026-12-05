@@ -17,7 +17,7 @@ export default function AvatarEditor({ saved, onSave, name }) {
   async function download() {
     try {
       const img = new Image();
-      img.src = avatarSource(draft);
+      img.src = await avatarSource(draft);
       await img.decode();
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 512;
