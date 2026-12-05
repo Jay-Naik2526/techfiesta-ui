@@ -547,3 +547,28 @@ main#page { position: relative; z-index: 1; }
 .studio-swatch {display:block;height:34px}
 .studio-credit {display:block;margin-top:10px;color:var(--muted);font-size:10px}
 .studio-credit a {text-decoration:underline}
+
+/* ═════════ schedule: dark card in the site palette (ink · royal/lilac · sun) ═════════ */
+.sched { --lilac: #A8B2FF; background: var(--ink-2); color: var(--paper); border: 1px solid var(--line); border-radius: 16px; }
+.sched .tabs { background: rgba(236, 238, 251, 0.06); }
+.sched .tabs__ind { background: var(--royal); }
+.sched .seg--light { border-color: var(--line-2); }
+.sched .tl__row { border-top-color: var(--line); }
+.sched .tl__lane i { background: rgba(236, 238, 251, 0.06); }
+.sched .tl__bar, .sched .legend i { background: var(--royal); color: #fff; }
+.sched .tl__bar.k-hackathon, .sched .legend .k-hackathon i { background: var(--sun); color: var(--ink); }
+.sched .tl__bar.k-gaming, .sched .legend .k-gaming i { background: var(--ink-3); color: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); }
+.sched .tl__bar.k-workshop, .sched .legend .k-workshop i { background: var(--lilac); color: var(--ink); }
+.sched .legend i.open { background: linear-gradient(90deg, var(--royal), transparent); }
+.sched .legend { border-top-color: var(--line); }
+.sched .ls__row { border-bottom-color: var(--line); }
+.sched .ls__row::before { background: var(--ink-3); }
+.sched :focus-visible { outline-color: var(--lilac); }
+@media (hover: hover) and (pointer: fine) { .sched .tl__bar:hover { box-shadow: 0 12px 24px -12px rgba(4, 5, 13, 0.8); } .sched .tl__bar.k-gaming:hover { box-shadow: inset 0 0 0 1px var(--line-2), 0 12px 24px -12px rgba(4, 5, 13, 0.8); } }
+
+/* schedule timeline: the three days side by side, scrolled sideways */
+.tl-strip { position: relative; display: flex; gap: 48px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 12px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.tl-strip::-webkit-scrollbar { height: 6px; }
+.tl-strip::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 3px; }
+.tl-day { flex: 0 0 100%; min-width: 720px; scroll-snap-align: start; }
+.tl-day__name { margin-bottom: 12px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--lilac); }
