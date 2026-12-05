@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { TLink } from "../lib/app.jsx";
 import { EVENTS, bySlug, fmtSlot } from "../data/events.js";
 import { FEST, dayLabel } from "../data/fest.js";
-import Art from "../components/Art.jsx";
+import LiveArt from "../components/LiveArt.jsx";
 import { pad2 } from "../components/misc.jsx";
 import NotFound from "./NotFound.jsx";
 
@@ -97,7 +97,7 @@ export default function EventDetail() {
         </article>
 
         <aside className="evp__side">
-          <figure className="evp__art"><Art k={e.art} /><figcaption>Fig. {e.no} · {e.pdx}</figcaption></figure>
+          <LiveArt k={e.art} caption={`Fig. ${e.no} · ${e.pdx}`} />
           <TLink to={`/register?event=${e.slug}`} className="btn btn--solid btn--block">Register for this event</TLink>
           {ics ? <a className="btn btn--ghost btn--block" href={ics} download={`${e.slug}.ics`}>Add to calendar</a> : <span className="btn btn--ghost btn--block btn--off" title="Dates not announced yet">Calendar · dates TBA</span>}
           <a className="btn btn--ghost btn--block" href={ask}>Ask a question</a>

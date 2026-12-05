@@ -1,12 +1,11 @@
-import { useEffect } from "react";
-import { TLink, useWorldMode, world } from "../lib/app.jsx";
+import { TLink } from "../lib/app.jsx";
+import { Spiral } from "../components/Spiral.jsx";
 
 export default function NotFound() {
-  useWorldMode({ type: "ambient", place: "broken", label: "404" });
-  useEffect(() => { world?.breakApart(true); return () => world?.breakApart(false); }, []);
   return (
     <div className="page notfound">
       <div className="nf" data-ui>
+        <Spiral className="spiral--mini" />
         <p className="mono eyebrow">404</p>
         <h1 className="page-title">Page not found</h1>
         <p className="page-lead">That address doesn’t exist. Go back home or browse the events.</p>

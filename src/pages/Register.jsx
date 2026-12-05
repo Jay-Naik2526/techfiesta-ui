@@ -20,8 +20,8 @@ export default function Register() {
   useWorldMode({ type: "ambient", place: "top", label: "The top" });
   const [params] = useSearchParams();
   const [f, setF] = useState(() => {
-    const d = load(); const pre = params.get("event");
-    if (pre && EVENTS.some((e) => e.slug === pre) && !d.events.includes(pre)) d.events = [...d.events, pre];
+    const d = load(); const pre = (params.get("event") || "").split(",");       // one slug, or several from "My schedule"
+    pre.forEach((slug) => { if (EVENTS.some((e) => e.slug === slug) && !d.events.includes(slug)) d.events = [...d.events, slug]; });
     return d;
   });
   const [step, setStep] = useState(0);

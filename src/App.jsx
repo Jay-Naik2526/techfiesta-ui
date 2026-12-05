@@ -7,6 +7,8 @@ import Loader from "./components/Loader.jsx";
 import Nav from "./components/Nav.jsx";
 import Curtain from "./components/Curtain.jsx";
 import Footer from "./components/Footer.jsx";
+import ErrorBoundary from "./components/ErrorBoundary.jsx";
+import TunnelCanvas from "./components/TunnelCanvas.jsx";
 import PageBg from "./components/PageBg.jsx";
 import Home from "./pages/Home.jsx";
 import Events from "./pages/Events.jsx";
@@ -31,7 +33,7 @@ function HomeRoute({ ready }) {
     });
     return () => { on = false; setWorldActive(false); };
   }, []);
-  return up ? <Home ready={ready} /> : <div className="home-wait mono" role="status">Loading…</div>;
+  return up ? <Home ready={ready} /> : <div className="loader" role="status" aria-label="Loading"><TunnelCanvas /><div className="loader__foot"><p className="loader__name">Techfiesta ’26</p></div></div>;
 }
 
 export default function App() {
@@ -53,6 +55,7 @@ export default function App() {
       <Ask />
       <TabBar />
       <main id="page" data-ready={ready}>
+        <ErrorBoundary resetKey={pathname}>
         <Routes>
           <Route path="/" element={<HomeRoute ready={ready} />} />
           <Route path="/events" element={<Events />} />
@@ -64,6 +67,7 @@ export default function App() {
           <Route path="/sponsors" element={<Sponsors />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </ErrorBoundary>
         <Footer />
       </main>
     </AppProvider>

@@ -290,8 +290,67 @@ html:not(.world-on) .nav { transition-delay: 0s; }
 .premise__text, .bottom__text, .dive__title { text-shadow: 0 0 14px rgba(9, 11, 26, 0.95), 0 2px 28px rgba(9, 11, 26, 0.85); }
 
 /* Faded photo behind inner pages: one fixed layer, no filters, fades into the ink at the edges */
-.pagebg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--bg-lg) center / cover no-repeat; opacity: 0.85; }
+.pagebg { position: fixed; inset: -6% 0; z-index: 0; pointer-events: none; background: var(--bg-lg) center / cover no-repeat; opacity: 0; transition: opacity 0.6s ease; }
+.pagebg.is-on { opacity: 0.7; }
 .pagebg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(9,11,26,0.5) 0%, rgba(9,11,26,0.68) 55%, var(--ink) 100%); }
-@keyframes pagebg-in { to { opacity: 0.85; } }
 main#page { position: relative; z-index: 1; }
 @media (max-width: 899px) { .pagebg { background-image: var(--bg-sm); } }
+
+/* the photo drifts a little slower than the page: scroll-linked in CSS, no JS, compositor only (skipped where unsupported) */
+@supports (animation-timeline: scroll()) {
+  .pagebg { animation: bg-drift linear both; animation-timeline: scroll(root block); }
+  @keyframes bg-drift { to { transform: translate3d(0, -4%, 0); } }
+}
+
+/* a page settles in when you arrive on it */
+.page { animation: page-in 0.32s ease-out both; }
+@keyframes page-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+
+/* respect reduced motion everywhere */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+  .pagebg { animation: none !important; }
+}
+
+/* event finder: search, club, saved schedule */
+.ev-find { display: flex; gap: 8px; flex: 1 1 100%; }
+.ev-find input, .ev-find select { height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--ink-2); color: var(--paper); font: 500 14px var(--sans); }
+.ev-find input { flex: 1 1 240px; max-width: 360px; }
+.ev-find select { flex: 0 1 200px; padding-right: 12px; }
+.ev-find input::placeholder { color: var(--muted); }
+.ev-card { position: relative; }
+.ev-card__save { position: absolute; top: 8px; right: 8px; z-index: 2; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: rgba(9, 11, 26, 0.72); border: 1px solid var(--line); color: var(--paper); cursor: pointer; transition: background 0.18s ease, color 0.18s ease; }
+.ev-card__save path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.ev-card__save.is-on { background: var(--sun); color: #1a1405; border-color: var(--sun); }
+.ev-card__save.is-on path { fill: currentColor; }
+.ev-mine { margin: 0 0 24px; padding: 20px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 12px; }
+.ev-mine__head { display: flex; justify-content: space-between; align-items: baseline; }
+.ev-mine h2 { font: 700 18px var(--serif); }
+.ev-mine h2 span { color: var(--sun); margin-left: 8px; }
+.ev-mine ul { display: grid; gap: 4px; }
+.ev-mine li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 8px 12px; border-radius: 8px; background: rgba(236, 238, 251, 0.04); }
+.ev-mine li b { font-weight: 600; }
+.ev-mine li span { color: var(--muted); font-size: 14px; }
+.ev-mine li em { font-style: normal; font-size: 13px; color: var(--sun); }
+.ev-mine li.is-clash { box-shadow: inset 3px 0 var(--sun); }
+.ev-mine li button { margin-left: auto; width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+.ev-mine .btn { justify-self: start; }
+@media (max-width: 899px) { .ev-find { flex-wrap: wrap; } .ev-find input { max-width: none; } .ev-find select { flex: 1 1 100%; } .ev-card__save { top: 6px; right: 6px; width: 32px; height: 32px; } }
+
+/* live paradox diagram on the event page */
+.evp__replay { display: block; width: 100%; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
+.evp__art .art svg { transform: translate3d(var(--tx, 0), var(--ty, 0), 0); transition: transform 0.25s var(--ease-out); }
+.evp__art.is-live .art * { animation-play-state: running; }
+.evp__art figcaption span { opacity: 0.55; }
+
+/* small tunnel used as a loading mark and on the 404 page */
+.spiral--mini { position: static; translate: none; width: 88px; height: 88px; border-radius: 50%; overflow: hidden; margin: 0 0 16px; }
+.home-wait .spiral--mini { margin: 0; }
+
+/* arriving on an event page: the diagram comes forward out of the page, like walking up to the painting */
+.evp__art { animation: art-arrive 0.7s var(--ease-out) 0.08s both; }
+@keyframes art-arrive { from { opacity: 0; transform: scale(0.9) translate3d(0, 14px, 0); } }
+
+/* keyboard focus is always visible, on dark and on light surfaces */
+:focus-visible { outline: 2px solid var(--sun); outline-offset: 3px; }
+.plan :focus-visible, .sched :focus-visible, .reg :focus-visible, .contact__form :focus-visible, .evp__art :focus-visible, .ev-card__art :focus-visible { outline-color: var(--royal); }
