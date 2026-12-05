@@ -21,7 +21,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="footer__bottom">
-        <span>© {FEST.edition} {FEST.name}, formerly {FEST.formerly}.</span>
+        <span>© {FEST.edition} {FEST.name}, formerly {FEST.formerly}. Background photos from Unsplash.</span>
         <button className="footer__top" onClick={() => lenis.scrollTo(0, { duration: 1.2 })}>Back to top ↑</button>
       </div>
     </footer>

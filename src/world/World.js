@@ -89,8 +89,8 @@ export class World {
 
   /* ═════════════ construction ═════════════ */
   _build() {
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.small, powerPreference: "high-performance" }));
-    this.dpr = Math.min(devicePixelRatio, this.small ? 1 : 1.25);     // fewer pixels is the biggest single saving; the scene is soft-lit, it does not need retina sharpness
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: "high-performance" }));
+    this.dpr = Math.min(devicePixelRatio, this.small ? 2 : 1.25);     // phones: a small screen at 2x is still fewer pixels than a laptop at 1.25x, and 1x looked blurry
     r.setPixelRatio(this.dpr);
     r.setSize(innerWidth, innerHeight);
     r.toneMapping = THREE.ACESFilmicToneMapping;     // filmic, with contrast (AgX read flat and soft here)
@@ -143,7 +143,7 @@ export class World {
 
     /* post */
     // composer targets get their own MSAA — the canvas's antialias flag doesn't reach post-processing
-    const rt = new THREE.WebGLRenderTarget(innerWidth * this.dpr, innerHeight * this.dpr, { type: THREE.HalfFloatType, samples: this.small ? 0 : 2 });
+    const rt = new THREE.WebGLRenderTarget(innerWidth * this.dpr, innerHeight * this.dpr, { type: THREE.HalfFloatType, samples: 2 });
     const comp = (this.composer = new EffectComposer(r, rt));
     comp.setPixelRatio(this.dpr); comp.setSize(innerWidth, innerHeight);
     comp.addPass(new RenderPass(scene, this.camera));

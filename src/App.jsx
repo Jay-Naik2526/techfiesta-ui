@@ -7,6 +7,7 @@ import Loader from "./components/Loader.jsx";
 import Nav from "./components/Nav.jsx";
 import Curtain from "./components/Curtain.jsx";
 import Footer from "./components/Footer.jsx";
+import PageBg from "./components/PageBg.jsx";
 import Home from "./pages/Home.jsx";
 import Events from "./pages/Events.jsx";
 import EventDetail from "./pages/EventDetail.jsx";
@@ -46,6 +47,7 @@ export default function App() {
   return (
     <AppProvider>
       {gated && <Loader onDone={() => setReady(true)} />}
+      <PageBg />
       <Nav ready={ready} />
       <Curtain />
       <Ask />
