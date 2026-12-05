@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { useAuth, addPass, campusOf } from "../lib/auth.js";
 import gsap from "gsap";
 import { TLink, useWorldMode, reduceMotion, lenis } from "../lib/app.jsx";
 import { EVENTS, fmtSlot } from "../data/events.js";
@@ -16,11 +17,21 @@ const YEARS = ["1st year", "2nd year", "3rd year", "4th year", "5th year", "Post
 function load() { try { return { ...blank, ...JSON.parse(localStorage.getItem(DRAFT) || "{}") }; } catch { return blank; } }
 function save(v) { try { localStorage.setItem(DRAFT, JSON.stringify(v)); } catch { /* storage unavailable: drafts just aren't kept */ } }
 
+/* Registering needs an account: anyone signed out is sent to sign in first and brought back here afterwards. */
 export default function Register() {
+  const user = useAuth();
+  const loc = useLocation();
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  return <RegisterForm user={user} />;
+}
+
+const mine = (u) => ({ name: u.name, email: u.email, phone: u.phone, campus: campusOf(u), program: u.program || "", year: u.year, sap: u.sap });
+
+function RegisterForm({ user }) {
   useWorldMode({ type: "ambient", place: "top", label: "The top" });
   const [params] = useSearchParams();
   const [f, setF] = useState(() => {
-    const d = load(); const pre = (params.get("event") || "").split(",");       // one slug, or several from "My schedule"
+    const d = { ...load(), ...mine(user) }; const pre = (params.get("event") || "").split(",");       // one slug, or several from "My schedule"
     pre.forEach((slug) => { if (EVENTS.some((e) => e.slug === slug) && !d.events.includes(slug)) d.events = [...d.events, slug]; });
     return d;
   });
@@ -68,6 +79,7 @@ export default function Register() {
     // submit — no backend yet, so we only build the pass locally
     const id = "TF26-" + Math.random().toString(36).slice(2, 6).toUpperCase();
     setDone({ id, ...f });
+    addPass(user.id, { id, events: f.events, team: f.team.trim(), at: Date.now() });
     try { localStorage.removeItem(DRAFT); } catch { /* ignore */ }
   };
 
@@ -90,7 +102,7 @@ export default function Register() {
           </div>
         </div>
         <p className="reg__preview mono step-in">Preview build — this form doesn’t send anything yet. When registration opens, it will.</p>
-        <div className="reg__nav step-in"><TLink to="/events" className="btn btn--ghost mono">Back to events</TLink><button className="btn btn--solid mono" onClick={() => { setDone(null); setStep(0); setF(blank); }}>Register someone else</button></div>
+        <div className="reg__nav step-in"><TLink to="/events" className="btn btn--ghost mono">Back to events</TLink><TLink to="/profile" className="btn btn--solid mono">View my profile</TLink></div>
       </div>
     </div>
   );
@@ -152,14 +164,17 @@ export default function Register() {
         )}
 
         {step === 1 && (
-          <fieldset className="reg__body grid2">
+          <fieldset className="reg__body">
             <legend className="step-in">Your details</legend>
-            <label className="field step-in"><span>Full name</span><input value={f.name} onChange={set("name")} autoComplete="name" />{err("name")}</label>
-            <label className="field step-in"><span>Email</span><input type="email" value={f.email} onChange={set("email")} autoComplete="email" />{err("email")}</label>
-            <label className="field step-in"><span>Mobile</span><input type="tel" inputMode="numeric" value={f.phone} onChange={set("phone")} autoComplete="tel" placeholder="98xxxxxxxx" />{err("phone")}</label>
-            <label className="field step-in"><span>NMIMS campus</span><select value={f.campus} onChange={set("campus")}><option value="">Choose…</option>{FEST.campuses.map((c) => <option key={c}>{c}</option>)}</select>{err("campus")}</label>
-            <label className="field step-in"><span>Programme</span><input value={f.program} onChange={set("program")} placeholder="B.Tech CSE, MBA Tech…" /></label>
-            <label className="field step-in"><span>Year</span><select value={f.year} onChange={set("year")}><option value="">Choose…</option>{YEARS.map((y) => <option key={y}>{y}</option>)}</select>{err("year")}</label>
+            <p className="reg__hint step-in">These come from your account. Change them on your profile if something is wrong.</p>
+            <dl className="review step-in">
+              <div><dt className="mono">Name</dt><dd>{f.name}</dd></div>
+              <div><dt className="mono">SAP ID</dt><dd>{f.sap}</dd></div>
+              <div><dt className="mono">Contact</dt><dd>{f.email} · {f.phone}</dd></div>
+              <div><dt className="mono">Campus</dt><dd>{f.campus}{f.program ? ` · ${f.program}` : ""} · {f.year}</dd></div>
+            </dl>
+            {err("year")}
+            <TLink to="/profile" className="link step-in">Edit on my profile</TLink>
           </fieldset>
         )}
 
@@ -185,7 +200,7 @@ export default function Register() {
             <p className="legend step-in">Last look.</p>
             <dl className="review step-in">
               <div><dt className="mono">Events</dt><dd>{f.events.map((s) => EVENTS.find((e) => e.slug === s)).map((e) => e.short || e.title).join(", ")}{f.games.length ? ` (${f.games.join(", ")})` : ""}</dd><button className="link" onClick={() => setStep(0)}>Edit</button></div>
-              <div><dt className="mono">You</dt><dd>{f.name} · {f.email} · {f.phone}<br />{f.campus}{f.program ? ` · ${f.program}` : ""} · {f.year}</dd><button className="link" onClick={() => setStep(1)}>Edit</button></div>
+              <div><dt className="mono">You</dt><dd>{f.name} · SAP {f.sap} · {f.email} · {f.phone}<br />{f.campus}{f.program ? ` · ${f.program}` : ""} · {f.year}</dd><button className="link" onClick={() => setStep(1)}>Edit</button></div>
               <div><dt className="mono">Team</dt><dd>{f.members.length ? `${f.team} — you + ${f.members.map((m) => m.name).join(", ")}` : "Solo"}</dd><button className="link" onClick={() => setStep(2)}>Edit</button></div>
             </dl>
             <p className="reg__preview mono step-in">Preview build — submitting creates your pass on this screen only. Nothing is sent anywhere yet.</p>
