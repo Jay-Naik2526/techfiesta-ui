@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { sanitize } from "./avatar.js";
 
 /* Sign-in for the front end only. Accounts live in this browser's localStorage, so it is a stand-in for the real backend:
    every function here is async and returns { ok, error, field } so swapping in real API calls later changes this file only.
@@ -72,6 +73,13 @@ export async function updateProfile(v) {
   const me = users.find((u) => u.id === sessionId); if (!me) return { ok: false, error: "Not signed in." };
   const t = taken(v, me.id); if (t) return { ok: false, ...t };
   users = users.map((u) => (u.id === me.id ? { ...u, ...clean(v) } : u)); write(USERS, users); refresh();
+  return { ok: true };
+}
+
+export function updateAvatar(cfg) {
+  const me = users.find((u) => u.id === sessionId); if (!me) return { ok: false, error: "Not signed in." };
+  const avatar = sanitize(cfg);
+  users = users.map((u) => (u.id === me.id ? { ...u, avatar } : u)); write(USERS, users); refresh();
   return { ok: true };
 }
 

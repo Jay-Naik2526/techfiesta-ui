@@ -1,3 +1,5 @@
+import Avatar from "./Avatar.jsx";
+import { avatarFor } from "../lib/avatar.js";
 import { useLocation } from "react-router-dom";
 import { TLink } from "../lib/app.jsx";
 import { FEST } from "../data/fest.js";
@@ -21,7 +23,7 @@ export default function Nav({ ready }) {
       </nav>
       <div className="nav__right">
         {user
-          ? <TLink to="/profile" className={`nav__me ${pathname === "/profile" ? "is-active" : ""}`} aria-label="Your profile"><span aria-hidden="true">{user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("")}</span></TLink>
+          ? <TLink to="/profile" className={`nav__me ${pathname === "/profile" ? "is-active" : ""}`} aria-label="Your profile"><Avatar a={avatarFor(user)} size={36} view="head" title="" /></TLink>
           : <TLink to="/login" className="nav__login">Log in</TLink>}
         <TLink to="/register" className="btn btn--solid nav__reg">Register</TLink>
       </div>

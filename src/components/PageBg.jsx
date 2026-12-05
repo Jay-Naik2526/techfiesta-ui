@@ -9,9 +9,10 @@ const BY_CAT = { Hackathon: "code", Gaming: "game", Workshop: "robot", Competiti
 const small = () => matchMedia("(max-width: 899px)").matches;
 
 export default function PageBg() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const slug = pathname.startsWith("/events/") ? pathname.split("/")[2] : null;
-  const name = pathname === "/" ? null : slug ? BY_CAT[bySlug(slug)?.category] || "stage" : BY_PATH[pathname] || "stage";
+  const editingAvatar = pathname === "/profile" && new URLSearchParams(search).get("tab") === "avatar";
+  const name = pathname === "/" || editingAvatar ? null : slug ? BY_CAT[bySlug(slug)?.category] || "stage" : BY_PATH[pathname] || "stage";
   const [on, setOn] = useState(null);                 // the name whose image has finished loading
   useEffect(() => {
     if (!name) return;
