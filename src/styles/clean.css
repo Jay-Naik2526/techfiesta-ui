@@ -572,3 +572,22 @@ main#page { position: relative; z-index: 1; }
 .tl-strip::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 3px; }
 .tl-day { flex: 0 0 100%; min-width: 720px; scroll-snap-align: start; }
 .tl-day__name { margin-bottom: 12px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--lilac); }
+
+/* ═════════ register: dark card in the site palette (ink · royal/lilac · sun) ═════════ */
+.reg { --lilac: #A8B2FF; background: var(--ink-2); color: var(--paper); border: 1px solid var(--line); border-radius: 16px; }
+.reg .steps, .reg .reg__nav { border-color: var(--line); }
+.reg .reg__hint { color: var(--muted); }
+.reg .pick { border-color: var(--line-2); }
+.reg .pick.is-on { background: var(--royal); border-color: var(--royal); color: #fff; }
+.reg .chip--light:not(.is-on) { border-color: var(--line-2); }
+.reg .review > div { border-bottom-color: var(--line); }
+.reg .reg__preview { border-color: var(--line-2); }
+.reg .btn--ghost { border-color: rgba(168, 178, 255, 0.4); }
+.reg .field select option { color: var(--ink); }
+.reg .pass { border: 1px solid var(--line); }
+.reg :focus-visible { outline-color: var(--lilac); }
+@media (hover: hover) and (pointer: fine) {
+  .reg .pick:not(.is-on):hover { border-color: var(--lilac); }
+  .reg .btn--solid:hover { background: #fff; border-color: #fff; color: var(--ink); }
+  .reg .btn--ghost:hover { background: rgba(168, 178, 255, 0.12); border-color: var(--lilac); color: var(--paper); }
+}
