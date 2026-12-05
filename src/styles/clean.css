@@ -237,3 +237,54 @@ html:not(.world-on) .nav { background: var(--ink-deep); }
 .ev-head__stats b { font: 800 clamp(1.75rem, 3vw, 2.5rem)/1 var(--serif); color: var(--sun); }
 .ev-head__stats span { color: var(--muted); font-size: 14px; }
 @media (max-width: 899px) { .ev-head { grid-template-columns: 1fr; } }
+
+/* the top bar appears at once (the 1.6s intro delay belonged to the opening sequence only) */
+.nav { transition: opacity 0.4s var(--ease-out) 0.1s, transform 0.4s var(--ease-out) 0.1s; }
+html:not(.world-on) .nav { transition-delay: 0s; }
+
+/* ═════════ phones ═════════ */
+@media (max-width: 899px) {
+  :root { --tb: calc(max(8px, env(safe-area-inset-bottom)) + 64px); }
+
+  /* bottom bar: solid and flush, so nothing shows through it */
+  .tabbar { left: 0; right: 0; bottom: 0; padding: 6px 8px max(6px, env(safe-area-inset-bottom)); border-radius: 0; border-width: 1px 0 0; background: var(--ink-deep); }
+  .tabbar a { padding: 6px 0; }
+  .page { padding-bottom: 24px; }
+
+  /* less dead space above page titles */
+  .page-head { padding-top: 88px; padding-bottom: 24px; gap: 12px; }
+  .ev-page, .evp { padding-top: 80px; }
+  .ev-head h1 { font-size: 2.75rem; }
+  .ev-head p { font-size: 16px; }
+  .ev-head__stats { gap: 24px; }
+
+  /* events: one-line filter rows that scroll sideways, compact cards */
+  .ev-filters { flex-direction: column; flex-wrap: nowrap; gap: 8px; margin: 20px 0; }
+  .ev-pills { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--gut) * -1); padding: 0 var(--gut); scrollbar-width: none; }
+  .ev-pills::-webkit-scrollbar { display: none; }
+  .ev-pill { flex: none; }
+  .ev-grid { grid-template-columns: 1fr; gap: 12px; }
+  .ev-card__main { flex-direction: row; align-items: stretch; }
+  .ev-card__art { width: 108px; flex: none; aspect-ratio: auto; padding: 8px; }
+  .ev-card__fig { display: none; }
+  .ev-card__body { padding: 16px 16px 8px; align-content: center; }
+  .ev-card h2 { font-size: 20px; }
+  .ev-card__actions { padding: 8px 16px 16px; }
+
+  /* schedule day tabs stay on one line */
+  .tabs button { padding: 8px 12px; }
+  .tabs button b { font-size: 1.05rem; white-space: nowrap; }
+
+  /* FAQ without the number column */
+  .faq__item h3 button { grid-template-columns: 1fr 24px; font-size: 1.1rem; padding: 16px 0; }
+  .faq__item h3 button .mono { display: none; }
+
+  /* denser slabs and forms */
+  .slab { padding: 20px; }
+  .reg { padding: 20px; }
+  .sched { padding: 16px; }
+  .rule { padding: 20px; }
+}
+
+/* text that sits directly over the 3D scene gets a dark halo so it stays readable over the bright stair */
+.premise__text, .bottom__text, .dive__title { text-shadow: 0 0 14px rgba(9, 11, 26, 0.95), 0 2px 28px rgba(9, 11, 26, 0.85); }

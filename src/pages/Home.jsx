@@ -72,6 +72,10 @@ export default function Home({ ready }) {
   useEffect(() => {
     if (!ready) return;
     const ctx = gsap.context(() => {
+      // premise words light up as you read; with reduced motion they are simply lit
+      const words = root.current.querySelectorAll(".premise__text .w");
+      if (reduceMotion) gsap.set(words, { opacity: 1 });
+      else gsap.to(words, { opacity: 1, ease: "none", stagger: 0.1, duration: 0.5, scrollTrigger: { trigger: ".premise__text", start: "top 80%", end: "bottom 45%", scrub: true } });
       const float = (el, trigger) => gsap.timeline({ scrollTrigger: { trigger, start: "top bottom", end: "bottom top", scrub: true } })
         .fromTo(el, { y: 90, opacity: 0 }, { y: 0, opacity: 1, ease: "none", duration: 0.32 })
         .to(el, { y: 0, opacity: 1, duration: 0.36 })
