@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { world, lenis, reduceMotion, bootWorld, boot } from "../lib/app.jsx";
-import { FEST } from "../data/fest.js";
+import { useFest } from "../data/fest.js";
 import TunnelCanvas from "./TunnelCanvas.jsx";
 
 /* First visit to the home page only: a spiral tunnel (one tiny shader, half resolution), while the 3D scene loads.
    It opens by itself. Only transform/opacity animate, so it stays smooth on weak phones. */
 export default function Loader({ onDone }) {
+  const FEST = useFest();
   const root = useRef(null), bar = useRef(null);
 
   useEffect(() => {

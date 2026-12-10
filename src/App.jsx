@@ -18,6 +18,7 @@ import Register from "./pages/Register.jsx";
 import About from "./pages/About.jsx";
 import Contact from "./pages/Contact.jsx";
 import Sponsors from "./pages/Sponsors.jsx";
+import { useFest } from "./data/fest.js";
 import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
 const Profile = lazy(() => import("./pages/Profile.jsx"));
@@ -25,6 +26,7 @@ import NotFound from "./pages/NotFound.jsx";
 
 /* The home page owns the 3D world: it loads it on arrival, runs it while the page is open, and puts it to sleep on the way out. */
 function HomeRoute({ ready }) {
+  const FEST = useFest();
   const [up, setUp] = useState(false);
   useEffect(() => {
     let on = true;
@@ -36,7 +38,7 @@ function HomeRoute({ ready }) {
     });
     return () => { on = false; setWorldActive(false); };
   }, []);
-  return up ? <Home ready={ready} /> : <div className="loader" role="status" aria-label="Loading"><TunnelCanvas /><div className="loader__foot"><p className="loader__name">Techfiesta ’26</p></div></div>;
+  return up ? <Home ready={ready} /> : <div className="loader" role="status" aria-label="Loading"><TunnelCanvas /><div className="loader__foot"><p className="loader__name">{FEST.name} ’{FEST.edition.slice(2)}</p></div></div>;
 }
 
 export default function App() {

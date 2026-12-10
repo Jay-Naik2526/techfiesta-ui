@@ -136,7 +136,7 @@ export class World {
 
     this._astronaut();
     this._rails();
-    /* "Paradox", floating behind the stair */
+    /* "TechFiesta", floating behind the stair */
     this.heroWord = new THREE.Mesh(new THREE.PlaneGeometry(30, 9.4), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0 }));
     this.heroWord.position.copy(VIEW).multiplyScalar(-18).add(V(0, 3.5, 0));
     scene.add(this.heroWord);
@@ -417,7 +417,7 @@ export class World {
         x.font = "600 40px 'Manrope', sans-serif";
         (e.short || e.title).split(" ").reduce((lines, w) => { const l = lines[lines.length - 1]; if ((l + " " + w).length > 11 && l) lines.push(w); else lines[lines.length - 1] = (l ? l + " " : "") + w; return lines; }, [""])
           .slice(0, 4).forEach((line, li) => x.fillText(line, ox + 360, oy + 80 + li * 42));
-        x.fillStyle = "#5B4BDB"; x.font = "500 13px 'Manrope', sans-serif"; x.fillText(e.pdx, ox + 40, oy + TH - 46);
+        x.fillStyle = "#5B4BDB"; x.font = "500 13px 'Manrope', sans-serif"; x.fillText(e.category || "", ox + 40, oy + TH - 46);
       }
     }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -760,9 +760,9 @@ export class World {
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
     };
     this.heroWord.material.map = tex(2400, 750, (x, w, h) => {
-      x.fillStyle = "#E4E8F8"; x.textAlign = "center"; x.textBaseline = "middle"; let hs = 420; do { x.font = `800 ${hs}px 'Syne', sans-serif`; hs -= 10; } while (x.measureText(FEST.theme).width > 2200 && hs > 100);
+      x.fillStyle = "#E4E8F8"; x.textAlign = "center"; x.textBaseline = "middle"; let hs = 420; do { x.font = `800 ${hs}px 'Syne', sans-serif`; hs -= 10; } while (x.measureText("TechFiesta").width > 2200 && hs > 100);
       try { x.letterSpacing = "-14px"; } catch (_) { /* older canvas */ }
-      x.fillText(FEST.theme, w / 2, h / 2 + 30);
+      x.fillText("TechFiesta", w / 2, h / 2 + 30);
     });
     this.heroWord.material.needsUpdate = true;
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
@@ -774,15 +774,15 @@ export class World {
       x.strokeStyle = "#090B1A"; x.lineWidth = 2; x.strokeRect(28, 28, 712, 904);
       x.lineWidth = 1; x.globalAlpha = 0.35; x.strokeRect(40, 40, 688, 880); x.globalAlpha = 1;
       x.fillStyle = "#090B1A"; x.font = "500 22px 'Manrope', sans-serif"; x.textBaseline = "top"; x.fillText(`Fig. ${e.no}`, 64, 66);
-      x.fillStyle = "#5B4BDB"; x.textAlign = "right"; x.fillText(e.pdx, 704, 66); x.textAlign = "left";
+      x.textAlign = "left";
       x.drawImage(img, 84, 120, 600, 540);
       x.fillStyle = "#090B1A"; x.fillRect(64, 690, 640, 1.5);
       let size = 92; const title = e.short || e.title;
       do { x.font = `700 ${size}px 'Syne', sans-serif`; size -= 4; } while (x.measureText(title).width > 640 && size > 40);
       x.fillText(title, 62, 712);
       x.font = "500 20px 'Manrope', sans-serif"; x.globalAlpha = 0.7;
-      x.fillText(`${e.category}  ·  Day ${e.slots[0].day}  ·  ${dayLabel(e.slots[0].day)}`, 64, 828);
-      x.fillText(`${FEST.name} ’${FEST.edition.slice(2)}  ·  ${FEST.theme}`, 64, 868); x.globalAlpha = 1;
+      x.fillText(e.slots?.[0] ? `${e.category}  ·  Day ${e.slots[0].day}  ·  ${dayLabel(e.slots[0].day)}` : `${e.category}  ·  Details to be announced`, 64, 828);
+      x.fillText(`${FEST.name} ’${FEST.edition.slice(2)}`, 64, 868); x.globalAlpha = 1;
       // print finish: fine paper grain and a soft vignette
       const grain = x.getImageData(0, 0, 768, 960), gd = grain.data;
       for (let k = 0; k < gd.length; k += 4) { const n = (Math.random() - 0.5) * 14; gd[k] += n; gd[k + 1] += n; gd[k + 2] += n; }

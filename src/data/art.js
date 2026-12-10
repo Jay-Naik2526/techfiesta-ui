@@ -50,7 +50,7 @@ export const ART = {
 /* Standalone version for <img>/canvas use: external CSS doesn't reach inside, so inline it. */
 export function artAsImageSrc(key, w = 1200, h = 1080) {
   const css = `<style>text{font:500 9.5px ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.06em;fill:#090B1A;stroke:none;text-transform:uppercase}.acc{fill:#5B4BDB;stroke:#5B4BDB}.fill-acc{fill:#5B4BDB;stroke:none}.on-acc{fill:#090B1A}.plank[style*="--i:0"],.plank[style*="--i:2"],.plank[style*="--i:3"]{fill:#5B4BDB}.cell[style*="--i:3"]{fill:#5B4BDB}</style>`;
-  const src = ART[key]()
+  const src = (ART[key] || ART.theseus)()
     .replace('<svg class="art-svg"', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" style="color:#090B1A"`)
     .replace(/role="img"[^>]*?>/, (m) => m + css)
     .replace(/var\(--acc\)/g, "#5B4BDB");
