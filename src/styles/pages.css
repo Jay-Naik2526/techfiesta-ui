@@ -366,12 +366,12 @@
 /* ═════════ mobile tab bar ═════════ */
 .tabbar { display: none; }
 @media (max-width: 899px) {
-  .tabbar { position: fixed; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 240; display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px; background: rgba(9, 11, 26, 0.88); border: 1px solid var(--line); border-radius: 18px; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .tabbar { position: fixed; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 240; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 8px; background: rgba(9, 11, 26, 0.88); border: 1px solid var(--line); border-radius: 18px; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
   .tabbar a { display: grid; justify-items: center; gap: 4px; padding: 8px 0 8px; border-radius: 12px; color: var(--muted); transition: background 0.2s ease, color 0.2s ease; }
   .tabbar a.is-on { color: var(--paper); background: rgba(236, 238, 251, 0.08); }
   .tabbar a.is-on svg { color: var(--lilac); }
   .tabbar svg { width: 22px; height: 22px; }
-  .tabbar .mono { font-size: 12px; }
+  .tabbar .mono { font-size: 11px; white-space: nowrap; }
   .ask-btn { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px); padding: 4px; }
   .ask-btn b { width: 44px; height: 44px; }
   .ask { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 136px); }

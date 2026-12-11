@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { useFest } from "../data/fest.js";
+import { FEST } from "../data/fest.js";
 import { pad2 } from "./misc.jsx";
 
 /* Counts down to FEST.start. Until a date is set, it says so instead of inventing one. */
 export default function Countdown({ compact = false }) {
-  const FEST = useFest();
   const target = FEST.start ? new Date(FEST.start).getTime() : null;
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (!target) return; const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, [target]);

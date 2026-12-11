@@ -4,8 +4,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { TLink, world, reduceMotion, lenis } from "../lib/app.jsx";
 import { STOP } from "../world/stops.js";
 import { EVENTS, fmtSlot } from "../data/events.js";
-import { useFest, dayLabel } from "../data/fest.js";
-import { useCatalogue } from "../lib/catalogue.js";
+import { FEST, dayLabel } from "../data/fest.js";
 import Countdown from "../components/Countdown.jsx";
 import Rooms from "../components/Rooms.jsx";
 import { pad2 } from "../components/misc.jsx";
@@ -14,10 +13,6 @@ const smooth = (x) => x * x * (3 - 2 * x);
 const clamp = (v) => Math.min(1, Math.max(0, v));
 
 export default function Home({ ready }) {
-  const FEST = useFest();
-  const cat = useCatalogue();
-  const liveCount = cat.status === "ready" ? cat.events.length : 0;
-  const has24 = cat.status === "ready" && cat.events.some((e) => /24 Hrs/.test(e.title));
   const root = useRef(null);
 
   /* scroll position → camera stop */
@@ -93,9 +88,9 @@ export default function Home({ ready }) {
         gsap.from(".s-hero .hero__ui > *", { y: 24, opacity: 0, duration: 1.1, ease: "expo.out", stagger: 0.1, delay: 1.6 });
       }
       root.current.querySelectorAll(".n").forEach((el) => {
-        const o = { v: 0 };
-        if (reduceMotion) return;                      // the DOM already holds the final number
-        ScrollTrigger.create({ trigger: el, start: "top 85%", once: true, onEnter: () => gsap.to(o, { v: +el.dataset.count, duration: 1.8, ease: "power3.out", onUpdate: () => (el.textContent = Math.round(o.v)) }) });
+        const to = +el.dataset.count, o = { v: 0 };
+        if (reduceMotion) { el.textContent = to; return; }
+        ScrollTrigger.create({ trigger: el, start: "top 85%", once: true, onEnter: () => gsap.to(o, { v: to, duration: 1.8, ease: "power3.out", onUpdate: () => (el.textContent = Math.round(o.v)) }) });
       });
             gsap.from(".end__title, .end__cta, .end__sub", { y: 60, opacity: 0, stagger: 0.1, duration: 1.2, ease: "expo.out", scrollTrigger: { trigger: ".s-end", start: "top 35%", once: true } });
     }, root);
@@ -113,8 +108,8 @@ export default function Home({ ready }) {
         <div className="hero__ui">
           <div className="hero__bottom">
             <div className="hero__left">
-              <h1 className="sr">{FEST.name} {FEST.edition}{FEST.theme ? ` — ${FEST.theme}` : ""}</h1>
-              {FEST.tagline && <p className="hero__tag">{FEST.tagline}</p>}
+              <h1 className="sr">{FEST.name} {FEST.edition} — {FEST.theme}</h1>
+              <p className="hero__tag">{FEST.tagline}</p>
               <div className="hero__cta">
                 <TLink to="/events" className="btn btn--solid">Explore events <i>→</i></TLink>
                 <TLink to="/register" className="btn btn--ghost">Register</TLink>
@@ -129,23 +124,20 @@ export default function Home({ ready }) {
 
       {/* 1 · the trick */}
       <section className="s s-premise" id="premise" data-stop="1">
-        {/* Team A's theme copy is shown only once the backend has announced a theme; the empty section keeps the camera stop */}
-        {FEST.theme && (
-          <div className="premise__col">
-            <p className="mono eyebrow">About the theme · {FEST.theme}</p>
-            <p className="premise__text">
-              {premise.split(" ").map((w, i) => <span className="w" key={i}>{w} </span>)}
-              <em className="w">{FEST.name}.</em>
-            </p>
-          </div>
-        )}
+        <div className="premise__col">
+          <p className="mono eyebrow">About the theme</p>
+          <p className="premise__text">
+            {premise.split(" ").map((w, i) => <span className="w" key={i}>{w} </span>)}
+            <em className="w">{FEST.name}.</em>
+          </p>
+        </div>
       </section>
 
 
       {/* into the tesseract */}
       <section className="s s-dive" data-stop={STOP.descent}>
         <p className="mono eyebrow">The events</p>
-        <h2 className="dive__title"><span>{liveCount > 0 ? `${liveCount} events.` : "Events."}</span><span>Scroll to walk</span><span>through them.</span></h2>
+        <h2 className="dive__title"><span>{EVENTS.length} events.</span><span>Scroll to walk</span><span>through them.</span></h2>
       </section>
 
       {/* the rooms: pinned panel, camera walks the corridor */}
@@ -155,7 +147,7 @@ export default function Home({ ready }) {
       <section className="s s-bottom" data-stop={STOP.bottom}>
         <p className="mono eyebrow">Techfiesta in numbers</p>
         <p className="bottom__text">
-          {liveCount > 0 ? <><span className="n" data-count={liveCount}>{liveCount}</span> confirmed events so far{has24 && <>, including a <span className="n" data-count="24">24</span>-hour hackathon</>}. More to come.</> : cat.status === "loading" ? "" : "More events will be announced soon."}
+          <span className="n" data-count="3">0</span> days, <span className="n" data-count="15">0</span> events, <span className="n" data-count="7">0</span> clubs and a <span className="n" data-count="24">0</span>-hour hackathon.
         </p>
       </section>
 
@@ -163,22 +155,22 @@ export default function Home({ ready }) {
       <section className="plan" data-ui>
         <div className="plan__head">
           <p className="mono eyebrow">Plan your visit</p>
-          <h2>Plan your visit</h2>
+          <h2>Plan your three days</h2>
           <Countdown />
         </div>
         <ul className="plan__list">
-          <li><TLink to="/events"><b>All events</b><span>Every event, with details as they are announced</span><i aria-hidden="true">→</i></TLink></li>
-          <li><TLink to="/schedule"><b>Schedule</b><span>Timings and venues, once announced</span><i aria-hidden="true">→</i></TLink></li>
-          <li><TLink to="/register"><b>Registration</b><span>Not open yet</span><i aria-hidden="true">→</i></TLink></li>
+          <li><TLink to="/events"><b>All events</b><span>Every event, with timings and how to join</span><i aria-hidden="true">→</i></TLink></li>
+          <li><TLink to="/schedule"><b>Schedule</b><span>Three days, hour by hour</span><i aria-hidden="true">→</i></TLink></li>
+          <li><TLink to="/register"><b>Register</b><span>One form for every event</span><i aria-hidden="true">→</i></TLink></li>
         </ul>
       </section>
 
       {/* top */}
       <section className="s s-end" data-stop={STOP.top}>
-        <h2 className="end__title">Registration is not open yet</h2>
+        <h2 className="end__title">Ready to register?</h2>
         {/* the reveal moves the wrapper; the button's own transform belongs to the magnetic hover */}
-        <div className="end__cta"><TLink to="/register" className="btn btn--solid btn--xl mono" data-cursor="Go">Registration status <i>→</i></TLink></div>
-        <p className="end__sub">Follow our socials for the announcement.</p>
+        <div className="end__cta"><TLink to="/register" className="btn btn--solid btn--xl mono" data-cursor="Go">Register for {FEST.name} ’{FEST.edition.slice(2)} <i>→</i></TLink></div>
+        <p className="end__sub">For team events, only the team leader registers for everyone.</p>
       </section>
     </div>
   );

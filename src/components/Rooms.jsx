@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { TLink, lenis, reduceMotion } from "../lib/app.jsx";
 import { STOP } from "../world/stops.js";
-import { EVENTS, fmtSlot } from "../data/events.js";
+import { EVENTS, fmtSlot, whenText } from "../data/events.js";
 import { pad2 } from "./misc.jsx";
 
 /* The events chapter of the home journey.
@@ -63,12 +63,13 @@ export default function Rooms() {
           </div>
 
           <div className="rooms__body" ref={title} key={e.slug}>
-            <p className="rooms__mask mono acc"><span className="rooms__in">Fig. {e.no}</span></p>
-            <h3 className="rooms__title"><span className="rooms__mask"><span className="rooms__in">{e.title}</span></span></h3>
-            <p className="rooms__meta rooms__fade">{e.category}{e.slots?.[0] ? ` · Day ${pad2(e.slots[0].day)} · ${fmtSlot(e.slots[0])}` : " · Details to be announced"}</p>
+            <p className="rooms__mask mono acc"><span className="rooms__in">Fig. {e.no} · {e.pdx}</span></p>
+            <h3 className="rooms__title"><span className="rooms__mask"><span className="rooms__in">{e.short || e.title}</span></span></h3>
+            <p className="rooms__koan rooms__fade">{e.koan}</p>
+            <p className="rooms__meta rooms__fade">{e.category} · {whenText(e)}</p>
             <div className="rooms__actions rooms__fade">
               <a href={`/events/${e.slug}`} target="_blank" rel="noopener" className="btn btn--solid">View event <i>↗</i></a>
-              <TLink to={`/register?event=${e.slug}`} className="btn btn--ghost">Registration</TLink>
+              <TLink to={`/register?event=${e.slug}`} className="btn btn--ghost">Register</TLink>
             </div>
           </div>
         </div>

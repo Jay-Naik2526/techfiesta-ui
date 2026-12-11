@@ -15,3 +15,9 @@ _prototype/
 
 # graphify output (generated; rebuild with `graphify update .`)
 graphify-out/
+
+# local env (VITE_API=1 points the dev server at the backend)
+*.local
+
+# local env (VITE_API=1 points the dev server at the backend)
+*.local

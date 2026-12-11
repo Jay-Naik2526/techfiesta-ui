@@ -3,7 +3,6 @@ import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import { FEST } from "../data/fest.js";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -56,7 +55,7 @@ gsap.ticker.add((t) => { lenis.raf(t * 1000); if (world?.active) world.tick(); }
 addEventListener("resize", () => { if (world?.active) world.resize(); ScrollTrigger.refresh(); });
 
 /* ─── page titles ─── */
-export const PAGE_NAMES = { "/": "Home", "/events": "Events", "/schedule": "Schedule", "/register": "Register", "/about": "About", "/contact": "Contact", "/sponsors": "Partners", "/login": "Sign in", "/signup": "Create account", "/profile": "Profile" };
+export const PAGE_NAMES = { "/": "Paradox", "/events": "Events", "/schedule": "Schedule", "/register": "Register", "/about": "About", "/contact": "Contact", "/sponsors": "Partners", "/login": "Sign in", "/signup": "Create account", "/profile": "Profile" };
 export const nameFor = (path) => PAGE_NAMES[path] || (path.startsWith("/events/") ? "Event" : "Lost");
 
 /* ─── navigation ─── */
@@ -94,7 +93,7 @@ export function AppProvider({ children }) {
   useEffect(() => {
     const onHome = location.pathname === "/";
     const saved = navType === "POP" ? positions.current.get(location.key) : undefined;
-    if (!location.pathname.startsWith("/events/")) document.title = onHome ? `${FEST.name} ’${FEST.edition.slice(2)}` : `${nameFor(location.pathname)} — ${FEST.name} ’${FEST.edition.slice(2)}`;   // an event page names itself
+    if (!location.pathname.startsWith("/events/")) document.title = onHome ? "Techfiesta ’26 — Paradox" : `${nameFor(location.pathname)} — Techfiesta ’26`;   // an event page names itself
     lenis.options.smoothWheel = onHome && !reduceMotion;        // the dive is smoothed; ordinary pages scroll natively
     lenis.scrollTo(0, { immediate: true, force: true });
     requestAnimationFrame(() => requestAnimationFrame(() => {

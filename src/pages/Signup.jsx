@@ -1,109 +1,107 @@
 import { useMemo, useState } from "react";
-import { STATIC_MODE } from "../lib/catalogue.js";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { TLink } from "../lib/app.jsx";
-import { signUp, signUpExternal, verifyOtp, resendOtp, logIn, logOut, validateProfile, validatePassword, safeNext, useSession } from "../lib/auth.js";
-import { PasswordField, ProfileFields, OtpStep, Err, blankProfile } from "../components/AuthFields.jsx";
-import { useFest } from "../data/fest.js";
-
-const MAX_DOC = 5 * 1024 * 1024;   // the server's default limit; it enforces the configured one
+import { signUp, verifySignup, resendCode, logIn, validateProfile, validatePassword, safeNext, useAuth } from "../lib/auth.js";
+import { API_ON } from "../lib/api.js";
+import { PasswordField, ProfileFields, Err, blankProfile } from "../components/AuthFields.jsx";
 
 export default function Signup() {
-  const FEST = useFest();
-  const { user, held, status } = useSession();
+  const user = useAuth();
   const [params] = useSearchParams();
   const nav = useNavigate();
-  const [kind, setKind] = useState("NMIMS");
-  const [v, setV] = useState(blankProfile), [pw, setPw] = useState(""), [pw2, setPw2] = useState(""), [consent, setConsent] = useState(false), [file, setFile] = useState(null);
-  const [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [server, setServer] = useState({}), [top, setTop] = useState("");
-  const [step, setStep] = useState("form"), [email, setEmail] = useState("");
+  const [v, setV] = useState(blankProfile), [pw, setPw] = useState(""), [pw2, setPw2] = useState("");
+  const [city, setCity] = useState(""), [idDoc, setIdDoc] = useState(null), [consent, setConsent] = useState(false);
+  const [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [server, setServer] = useState({});
+  const [verify, setVerify] = useState(null);                       // { email, external } once the code is sent
   const next = safeNext(params, "/events");
   const q = params.get("next") ? `?next=${encodeURIComponent(params.get("next"))}` : "";
-  const errors = useMemo(() => ({
-    ...validateProfile(v, kind),
-    ...(validatePassword(pw) ? { pw: validatePassword(pw) } : {}), ...(pw2 !== pw ? { pw2: "The passwords don’t match." } : {}),
-    ...(!consent ? { consent: "Please tick this box to continue." } : {}),
-    ...(kind === "EXTERNAL" && !file ? { doc: "Attach your college ID (JPEG, PNG or PDF)." } : {}),
-    ...server
-  }), [v, pw, pw2, consent, file, kind, server]);
-  if (STATIC_MODE) return <div className="page auth"><div className="auth__wrap"><p className="page-lead" role="status">Sign-in is not available in this preview.</p></div></div>;
-  if (user && step === "form") return <Navigate to={next} replace />;
+  const external = API_ON && v.campus === "Other";
+  const errors = useMemo(() => {
+    const e = { ...validateProfile(external ? { ...v, sap: v.sap || "00000000" } : v) };
+    if (validatePassword(pw)) e.pw = validatePassword(pw);
+    if (pw2 !== pw) e.pw2 = "The passwords don’t match.";
+    if (external && city.trim().length < 2) e.city = "Which city is your college in?";
+    if (external && !idDoc) e.idDoc = "Upload a photo or PDF of your college ID.";
+    if (API_ON && !consent) e.consent = "Please agree so we can create your account.";
+    return { ...e, ...server };
+  }, [v, pw, pw2, city, idDoc, consent, external, server]);
+  if (user === undefined) return <div className="page auth" aria-busy="true" />;
+  if (user) return <Navigate to={next} replace />;
+  if (verify) return <VerifyStep {...verify} password={pw} onDone={() => nav(next, { replace: true })} />;
 
-  const clear = () => { setServer({}); setTop(""); };
-  const set = (k) => (e) => { setV((x) => ({ ...x, [k]: e.target.value })); clear(); };
-  const pick = (e) => {
-    const f = e.target.files?.[0] || null; clear();
-    if (f && f.size > MAX_DOC) { setFile(null); setServer({ doc: "That file is too large (5 MB at most)." }); return; }
-    setFile(f);
-  };
+  const set = (k) => (e) => { setV((x) => ({ ...x, [k]: e.target.value })); setServer({}); };
   const submit = async (e) => {
     e.preventDefault(); setTried(true);
     if (Object.keys(errors).length) return;
-    setBusy(true); setTop("");
-    if (held) { const o = await logOut(); if (!o.ok) { setBusy(false); setTop(o.error); return; } }        // a leftover pending session would block every sign-up call
-    const r = kind === "EXTERNAL" ? await signUpExternal(v, pw, consent, file) : await signUp(v, pw, consent);
+    setBusy(true);
+    const r = await signUp(external ? { ...v, sap: "" } : v, pw, { city, idDoc });
     setBusy(false);
-    if (r.ok) { setEmail(r.email); setStep("otp"); return; }
-    const errs = r.errors || {}, map = { password: "pw", id_document: "doc" }, out = {};
-    for (const [k, m] of Object.entries(errs)) out[map[k] || k] = Array.isArray(m) ? m[0] : m;
-    setServer(out);
-    if (!Object.keys(out).length) setTop(r.error);
+    if (!r.ok) { setServer({ [r.field || "form"]: r.error }); return; }
+    if (r.verify) setVerify({ email: r.email, external: !!r.external }); else nav(next, { replace: true });
   };
-
-  /* after the code is accepted: NMIMS accounts are active at once (sign in with the password just typed); external ones wait for approval */
-  const verified = async (r) => {
-    if (r.state === "ACTIVE") {
-      const s = await logIn(email, pw);
-      setPw(""); setPw2("");
-      if (s.ok && s.next === "DONE") { nav(next, { replace: true }); return; }
-      nav(`/login${q}`, { replace: true }); return;
-    }
-    setPw(""); setPw2("");
-    setStep("approval");
-  };
-
-  const head = (title, lead) => (
-    <header className="auth__head">
-      <p className="eyebrow">{FEST.name} ’{FEST.edition.slice(2)}</p>
-      <h1 className="page-title">{title}</h1>
-      <p className="page-lead">{lead}</p>
-    </header>
-  );
-
-  if (step === "otp") return (
-    <div className="page auth"><div className="auth__wrap">
-      {head("Verify your email", "One quick step to finish creating your account.")}
-      <OtpStep email={email} onVerify={(c) => verifyOtp(email, c)} onResend={() => resendOtp(email)} onVerified={verified} />
-    </div></div>
-  );
-  if (step === "approval") return (
-    <div className="page auth"><div className="auth__wrap">
-      {head("Email verified", "Thanks. Your application is now waiting for the organisers to check your ID. We’ll email you when it’s approved.")}
-      <div className="auth__card"><TLink to="/" className="btn btn--solid btn--block">Back to home</TLink></div>
-    </div></div>
-  );
 
   return (
     <div className="page auth">
       <div className="auth__wrap auth__wrap--wide">
-        {head("Create your account", kind === "NMIMS" ? "One account to register for events once registration opens. Use the SAP ID on your college card." : "For students from other colleges. An organiser checks your ID before your account is approved.")}
+        <header className="auth__head">
+          <p className="eyebrow">Techfiesta ’26</p>
+          <h1 className="page-title">Create your account</h1>
+          <p className="page-lead">One account to register for events, keep your passes and collect coins. NMIMS students use the SAP ID on their college card.</p>
+        </header>
         <form className="auth__card" onSubmit={submit} noValidate>
-          <div className="prof__tabs" role="group" aria-label="Account type">
-            {[["NMIMS", "NMIMS student"], ["EXTERNAL", "Other college"]].map(([k, t]) => <button key={k} type="button" aria-pressed={kind === k} className={kind === k ? "is-on" : ""} onClick={() => { setKind(k); clear(); }}>{t}</button>)}
-          </div>
           <div className="auth__grid">
-            <ProfileFields v={v} set={set} errors={errors} tried={tried} kind={kind} />
-            {kind === "EXTERNAL" && (
-              <label className="field"><span>College ID (JPEG, PNG or PDF, up to 5 MB)</span><input type="file" accept="image/jpeg,image/png,application/pdf" onChange={pick} /><Err>{tried ? errors.doc : null}</Err></label>
-            )}
-            <PasswordField label="Password" value={pw} onChange={(e) => { setPw(e.target.value); clear(); }} error={tried ? errors.pw : null} autoComplete="new-password" hint="At least 8 characters." />
+            <ProfileFields v={v} set={set} errors={errors} tried={tried} hideSap={external} />
+            {external && <>
+              <label className="field"><span>City</span><input value={city} onChange={(e) => { setCity(e.target.value); setServer({}); }} autoComplete="address-level2" /><Err>{tried ? errors.city : null}</Err></label>
+              <label className="field"><span>College ID card</span><input type="file" accept="image/*,.pdf" onChange={(e) => { setIdDoc(e.target.files[0] || null); setServer({}); }} /><small className="field__hint">The team checks it before your account is approved.</small><Err>{tried ? errors.idDoc : null}</Err></label>
+            </>}
+            <PasswordField label="Password" value={pw} onChange={(e) => setPw(e.target.value)} error={tried ? errors.pw || errors.password : null} autoComplete="new-password" hint="At least 8 characters." />
             <PasswordField label="Confirm password" value={pw2} onChange={(e) => setPw2(e.target.value)} error={tried ? errors.pw2 : null} autoComplete="new-password" />
           </div>
-          <label className="field"><span><input type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); clear(); }} /> I agree to the privacy notice.</span><Err>{tried ? errors.consent : null}</Err></label>
-          <Err>{top}</Err>
-          <button className="btn btn--solid btn--block" type="submit" disabled={busy || status === "loading"}>{busy ? "Creating account…" : "Create account"}</button>
+          {API_ON && <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> <span>I agree that Techfiesta may store these details to run my registrations.</span></label>}
+          <Err>{tried ? errors.consent || errors.form : null}</Err>
+          <button className="btn btn--solid btn--block" type="submit" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
           <p className="auth__alt">Already have an account? <TLink to={`/login${q}`} className="link">Sign in</TLink></p>
+          {!API_ON && <p className="auth__note">Preview build: your account is stored in this browser only until the real sign-in goes live.</p>}
         </form>
+      </div>
+    </div>
+  );
+}
+
+/* the 6-digit code from the email; NMIMS accounts are signed in straight away, external ones wait for approval */
+function VerifyStep({ email, external, password, onDone }) {
+  const [code, setCode] = useState(""), [error, setError] = useState(""), [note, setNote] = useState(""), [busy, setBusy] = useState(false), [pending, setPending] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!code.trim()) { setError("Enter the code from the email."); return; }
+    setBusy(true);
+    const r = await verifySignup(email, code);
+    if (!r.ok) { setBusy(false); setError(r.error); return; }
+    if (r.state !== "ACTIVE") { setBusy(false); setPending(true); return; }
+    const l = await logIn(email, password);
+    setBusy(false);
+    if (l.ok) onDone(); else setError(l.error);
+  };
+  const resend = async () => { const r = await resendCode(email); setNote(r.ok ? "A new code is on its way." : r.error); setError(""); };
+  return (
+    <div className="page auth">
+      <div className="auth__wrap">
+        <header className="auth__head">
+          <p className="eyebrow">One more step</p>
+          <h1 className="page-title">{pending ? "Waiting for approval" : "Check your email"}</h1>
+          <p className="page-lead">{pending ? "Your email is verified. The team checks your college ID and approves the account; you can sign in once it’s approved." : <>We sent a code to <b>{email}</b>. Enter it to finish creating your account.</>}</p>
+        </header>
+        {pending ? (
+          <div className="auth__card"><TLink to="/" className="btn btn--solid btn--block">Back to the site</TLink></div>
+        ) : (
+          <form className="auth__card" onSubmit={submit} noValidate>
+            <label className="field"><span>Verification code</span><input value={code} onChange={(e) => { setCode(e.target.value); setError(""); }} inputMode="numeric" autoComplete="one-time-code" autoFocus /></label>
+            <Err>{error}</Err>
+            <button className="btn btn--solid btn--block" type="submit" disabled={busy}>{busy ? "Checking…" : external ? "Verify email" : "Verify and sign in"}</button>
+            <p className="auth__alt">No email? <button type="button" className="link" onClick={resend}>Send a new code</button>{note && <span role="status"> {note}</span>}</p>
+          </form>
+        )}
       </div>
     </div>
   );

@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { useFaq, answer } from "../data/faq.js";
-import { useFest } from "../data/fest.js";
+import { FAQ, answer } from "../data/faq.js";
+import { FEST } from "../data/fest.js";
 import { TLink, reduceMotion } from "../lib/app.jsx";
 
-/* "Have a question?" — instant answers from the published FAQ (GET /api/faq). */
+/* "Have a question?" — instant answers from the FAQ, no backend. */
 export default function Ask() {
-  const FEST = useFest();
-  const { faq: FAQ } = useFaq();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [thread, setThread] = useState([{ who: "tf", text: "Ask me anything about Techfiesta — dates, teams, venue, events." }]);
@@ -26,10 +24,10 @@ export default function Ask() {
 
   const ask = (text) => {
     if (!text.trim()) return;
-    const hits = answer(text, FAQ);
+    const hits = answer(text);
     setThread((t) => [...t, { who: "you", text }, hits.length
       ? { who: "tf", text: hits[0].a, more: hits.slice(1) }
-      : { who: "tf", text: FEST.email ? `Not sure about that one. Write to ${FEST.email} and a human will answer.` : "Not sure about that one. Please use the Contact page and a human will answer." }]);
+      : { who: "tf", text: `Not sure about that one. Write to ${FEST.email} and a human will answer.` }]);
     setQ("");
   };
 

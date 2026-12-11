@@ -1,67 +1,34 @@
-/* Central client for the Techfiesta Team B backend (docs/api/CONVENTIONS.md in the backend repo).
-   - Same-origin base path "/api": the Vite dev/preview proxy or the production rewrite forwards it. No CORS, no absolute URLs.
-   - The session is the HttpOnly `sessionid` cookie; this file never sees it. CSRF: GET /auth/me sets `csrftoken`; every unsafe
-     request sends it back in X-CSRFToken (read fresh from the cookie each time, because login rotates it).
-   - api() never throws. It always resolves to one shape:
-       { ok, status, data, code, message, errors, field, error, retryAfter, network }
-     where data is the parsed JSON body, `errors` is {field: message} (always an object), `field`/`error` are the
-     auth-endpoint extras, and `network` is true when no usable answer arrived (offline, proxy down, HTML instead of JSON). */
+/* The bridge to the Techfiesta backend (Django, /api/*). Turned on by VITE_API=1; without it the site keeps
+   working on its built-in data and the in-browser preview accounts, so a deploy with no backend never breaks.
+   Sessions are cookies. Every write sends the CSRF token Django sets on GET /api/auth/me. */
+export const API_ON = import.meta.env.VITE_API === "1";
+const BASE = (import.meta.env.VITE_API_BASE || "") + "/api";
 
-export const API_BASE = "/api";   // same origin only: no override
-const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const csrf = () => document.cookie.split("; ").find((c) => c.startsWith("csrftoken="))?.slice(10) || "";
 
-const csrfCookie = () => { const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; };
-
-let bootstrap = null;
-/* GET /auth/me always sets the CSRF cookie, even when it answers 401. */
-export function ensureCsrf(force = false) {
-  if (!force && csrfCookie()) return Promise.resolve();
-  if (!bootstrap) bootstrap = fetch(API_BASE + "/auth/me", { credentials: "include", headers: { Accept: "application/json" } }).catch(() => {}).finally(() => { bootstrap = null; });
-  return bootstrap;
-}
-
-const NETWORK = { ok: false, status: 0, data: null, code: "NETWORK_ERROR", message: "Can’t reach the server. Check your connection and try again.", errors: {}, field: null, error: "Can’t reach the server. Check your connection and try again.", retryAfter: 0, network: true };
-
-function shape(res, body) {
-  const retryAfter = parseInt(res.headers.get("Retry-After") || "0", 10) || 0;
-  if (body === undefined) {          // not JSON (an HTML fallback page, an empty proxy error…)
-    const m = res.status >= 500 ? "The server had a problem. Please try again in a moment." : "The server sent an unexpected answer.";
-    return { ...NETWORK, status: res.status, code: "BAD_RESPONSE", message: m, error: m };
+/* always resolves to { ok, status, data, error, field, errors } — never throws */
+export async function api(path, { method = "GET", body, form } = {}) {
+  const headers = { Accept: "application/json" };
+  if (method !== "GET") headers["X-CSRFToken"] = csrf();
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  let res;
+  try {
+    res = await fetch(BASE + path, { method, headers, credentials: "include", body: form || (body !== undefined ? JSON.stringify(body) : undefined) });
+  } catch {
+    return { ok: false, status: 0, error: "Can’t reach the server. Check your connection and try again.", errors: {} };
   }
-  if (res.ok && body?.ok !== false) return { ok: true, status: res.status, data: body, code: null, message: body?.message || "", errors: {}, field: null, error: "", retryAfter: 0, network: false };
-  let message = body?.message || "Something went wrong. Please try again.";
-  if (res.status === 429 && retryAfter) message += ` Try again in ${retryAfter < 90 ? retryAfter + " seconds" : Math.ceil(retryAfter / 60) + " minutes"}.`;
-  const errors = body && typeof body.errors === "object" && body.errors ? body.errors : {};
-  return { ok: false, status: res.status, data: body, code: body?.code || "ERROR", message, errors, field: body?.field ?? null, error: res.status === 429 ? message : body?.error || message, retryAfter, network: false };
+  let data = {};
+  try { data = await res.json(); } catch { /* empty body */ }
+  if (res.ok && data.ok !== false) return { ok: true, status: res.status, data };
+  const errors = data.errors || {};
+  const field = data.field || Object.keys(errors)[0] || null;
+  const error = data.error || (field && errors[field]) || data.message || (res.status === 429 ? "Too many tries. Wait a minute and try again." : "Something went wrong. Please try again.");
+  return { ok: false, status: res.status, data, error, field, errors, code: data.code };
 }
 
-/* api("/auth/login", { method: "POST", json: {...} })  |  api("/x", { method: "POST", form: FormData })  |  api("/fest") */
-export async function api(path, { method = "GET", json, form, signal } = {}) {
-  method = method.toUpperCase();
-  const unsafe = UNSAFE.has(method);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (unsafe) await ensureCsrf(attempt > 0);
-    const headers = { Accept: "application/json" };
-    let body;
-    if (unsafe) headers["X-CSRFToken"] = csrfCookie();
-    if (json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(json); }
-    else if (form) body = form;                        // multipart: the browser sets the boundary header itself
-    let res, parsed;
-    try {
-      res = await fetch(API_BASE + path, { method, headers, body, credentials: "include", signal });
-      const text = await res.text();
-      try { parsed = text ? JSON.parse(text) : undefined; } catch { parsed = undefined; }
-    } catch (err) {
-      if (err?.name === "AbortError") throw err;
-      return NETWORK;
-    }
-    const out = shape(res, parsed);
-    // a stale or missing CSRF token: fetch a fresh one and retry once
-    if (unsafe && attempt === 0 && res.status === 403 && /csrf/i.test(parsed?.message || "")) continue;
-    return out;
-  }
+/* tiny cached GET for public data shared across pages */
+const cache = new Map();
+export function getOnce(path) {
+  if (!cache.has(path)) cache.set(path, api(path).then((r) => { if (!r.ok) cache.delete(path); return r; }));
+  return cache.get(path);
 }
-
-export const get = (path, opts) => api(path, { ...opts, method: "GET" });
-export const post = (path, json, opts) => api(path, { ...opts, method: "POST", json: json ?? {} });
-export const patch = (path, json, opts) => api(path, { ...opts, method: "PATCH", json });
